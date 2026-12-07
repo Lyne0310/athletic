@@ -928,7 +928,7 @@ function renderSettings(app){
     <div class="card">
       <p class="small muted" style="margin:0 0 10px">Tes données sont enregistrées uniquement sur ce téléphone. Exporte une sauvegarde régulièrement (par exemple dans Fichiers ou iCloud Drive).</p>
       <div class="grid2"><button class="btn" id="exp">Exporter</button><button class="btn ghost" id="imp">Importer</button></div>
-      <input type="file" id="impFile" accept="application/json,.json" hidden>
+      <input type="file" id="impFile" hidden>
       <p class="small muted" style="margin:10px 0 0">${S.sessions.length} séance(s) · ${Object.keys(S.log).filter(k => S.log[k].items.length).length} jour(s) de nutrition · ${S.body.length} mesure(s)</p>
     </div>
     <h2>Installer sur l'iPhone</h2>

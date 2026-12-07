@@ -929,13 +929,14 @@ function renderSettings(app){
       <p class="small muted" style="margin:0 0 10px">Tes données sont enregistrées uniquement sur ce téléphone. Exporte une sauvegarde régulièrement (par exemple dans Fichiers ou iCloud Drive).</p>
       <div class="grid2"><button class="btn" id="exp">Exporter</button><button class="btn ghost" id="imp">Importer</button></div>
       <input type="file" id="impFile" hidden>
+      <button class="btn light block" style="margin-top:8px" id="impPaste">Coller une sauvegarde (texte)</button>
       <p class="small muted" style="margin:10px 0 0">${S.sessions.length} séance(s) · ${Object.keys(S.log).filter(k => S.log[k].items.length).length} jour(s) de nutrition · ${S.body.length} mesure(s)</p>
     </div>
     <h2>Installer sur l'iPhone</h2>
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance ATHLETIC depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 3.3</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 3.4</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   $("#sGoals").onclick = goalsSheet;
@@ -943,6 +944,13 @@ function renderSettings(app){
   $("#exp").onclick = exportData;
   $("#imp").onclick = () => $("#impFile").click();
   $("#impFile").onchange = importData;
+  $("#impPaste").onclick = () => {
+    openModal(`<h2 style="margin:0">Coller une sauvegarde</h2><p class="sub small">Colle ici tout le texte de ta sauvegarde (il commence par une accolade).</p>
+      <textarea id="pasteTxt" rows="8" style="margin-top:10px;font-size:13px" placeholder="Colle ici…"></textarea>
+      <div class="grid2" style="margin-top:12px"><button class="btn light" id="pasteCancel">Annuler</button><button class="btn" id="pasteOk">Continuer</button></div>`);
+    $("#pasteCancel").onclick = closeModal;
+    $("#pasteOk").onclick = () => importText($("#pasteTxt").value);
+  };
   $("#wipe").onclick = () => { if(confirm("Effacer TOUTES les données (séances, nutrition, mesures, records) ? Pense à exporter avant.") && confirm("Dernière confirmation : tout effacer ?")){ S = blank(); save(); toast("Données effacées"); go("home"); } };
 }
 function exportData(){
@@ -955,8 +963,11 @@ function exportData(){
 function importData(ev){
   const f = ev.target.files[0]; if(!f) return;
   const r = new FileReader();
-  r.onload = () => {
-    let d; try{ d = JSON.parse(r.result); if(!d || !Array.isArray(d.sessions)) throw 0; }catch(e){ toast("Fichier non reconnu"); return; }
+  r.onload = () => importText(r.result);
+  r.readAsText(f); ev.target.value = "";
+}
+function importText(txt){
+    let d; try{ txt = String(txt).trim(); txt = txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1); d = JSON.parse(txt); if(!d || !Array.isArray(d.sessions)) throw 0; }catch(e){ toast("Sauvegarde non reconnue"); return; }
     const nb = d.sessions.length, nm = (d.body || []).length;
     openModal(`<h2 style="margin:0">Importer une sauvegarde</h2>
       <p class="sub">${nb} séance(s)${nm ? ", " + nm + " mesure(s)" : ""}${d.kind === "archives" ? " · archives de tes débuts" : ""}</p>
@@ -972,8 +983,6 @@ function importData(ev){
       S = blank(); mergeData(d); if(Array.isArray(d.program)) S.program = d.program; if(d.drafts) S.drafts = d.drafts;
       save(); closeModal(); toast("Sauvegarde importée ✓"); go("home");
     };
-  };
-  r.readAsText(f); ev.target.value = "";
 }
 /* Fusion d'une sauvegarde dans les données actuelles (sans doublon) */
 function mergeData(d){

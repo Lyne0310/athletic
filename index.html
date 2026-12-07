@@ -401,7 +401,7 @@ function openSession(dayId){
   } else {
     // synchroniser si le programme a changé depuis le brouillon
     const dr = S.drafts[dayId];
-    d.ex.forEach(e => { if(!dr.ex.find(x => x.id === e.id)) dr.ex.push({id:e.id, name:e.name, done:false, sets:Array.from({length:e.sets}, () => ({a:"", b:"", ok:false}))}); });
+    d.ex.forEach(e => { if(!dr.ex.find(x => x.id === e.id) && !(dr.removed || []).includes(e.id)) dr.ex.push({id:e.id, name:e.name, done:false, sets:Array.from({length:e.sets}, () => ({a:"", b:"", ok:false}))}); });
   }
   save();
   view = {type:"session", dayId}; keepAwake(true);
@@ -409,7 +409,7 @@ function openSession(dayId){
 }
 function renderSession(app){
   const d = getDay(view.dayId), dr = S.drafts[view.dayId];
-  const exDef = id => d.ex.find(e => e.id === id) || {sets:dr.ex.find(x => x.id === id).sets.length, reps:"", rest:90};
+  const exDef = id => d.ex.find(e => e.id === id) || (dr.ex.find(x => x.id === id) || {}).def || {sets:dr.ex.find(x => x.id === id).sets.length, reps:"", rest:90};
   const doneCount = dr.ex.filter(e => e.done).length;
   app.innerHTML = `
     <button class="back" id="back">‹ Retour</button>
@@ -436,8 +436,9 @@ function renderSession(app){
             <button class="setok ${s.ok ? "on" : ""}" data-act="setok" aria-label="Série faite">✓</button>
           </div>`).join("")}
         </div>
-        <div class="row" style="margin-top:10px;gap:8px"><button class="btn sm ghost" data-act="addset">+ Série</button>${e.sets.length > 1 ? '<button class="btn sm light" data-act="delset">− Série</button>' : ""}</div>
+        <div class="row" style="margin-top:10px;gap:8px"><button class="btn sm ghost" data-act="addset">+ Série</button>${e.sets.length > 1 ? '<button class="btn sm light" data-act="delset">− Série</button>' : ""}<span class="grow"></span><button class="btn sm light" data-act="rmex" aria-label="Retirer de cette séance">Retirer</button></div>
       </div>`;}).join("")}
+    <button class="btn ghost block" id="addEx" style="margin-bottom:12px">+ Ajouter un exercice</button>
     <div class="card">
       <label class="small muted" for="note">Notes : énergie, difficulté, sensations, records…</label>
       <textarea id="note" rows="3" style="margin-top:6px">${esc(dr.note)}</textarea>
@@ -470,11 +471,72 @@ function renderSession(app){
     if(act === "chrono"){ openChrono(i); return; }
     if(act === "addset"){ const p = e.sets[e.sets.length-1] || {a:"", b:""}; e.sets.push({a:p.a, b:p.b, ok:false}); }
     if(act === "delset" && e.sets.length > 1) e.sets.pop();
+    if(act === "rmex"){
+      if(e.sets.some(x => x.a || x.b) && !confirm(`Retirer « ${e.name} » de cette séance ? Les valeurs saisies seront perdues.`)) return;
+      dr.ex.splice(i, 1); (dr.removed = dr.removed || []).push(e.id); toast(e.name + " retiré de cette séance");
+    }
     save(); const y = window.scrollY; render(); window.scrollTo(0, y);
   });
+  $("#addEx").onclick = () => addExToSession(view.dayId);
   $("#saveDraft").onclick = () => { save(); toast("Brouillon enregistré"); view = null; render(); };
   $("#discard").onclick = () => { if(confirm("Supprimer ce brouillon ? Les valeurs saisies seront perdues.")){ delete S.drafts[view.dayId]; save(); view = null; stopTimer(); render(); } };
   $("#finish").onclick = finishSession;
+}
+const KC = ["kg/côté","reps"], KM = ["kg/main","reps"], KS = ["kg","sec"], LW = ["lest kg","reps"];
+const EX_LIBRARY = [
+  ["Jambes", [["Squat barre",KC,150],["Fentes avant",KM],["Fentes arrière",KM],["Goblet squat",null],["Leg press unilatérale",KC],["Mollets assis",null,60],["Step-up",KM]]],
+  ["Fessiers", [["Kickback machine",null,60],["Kickback poulie",null,60],["Hip adduction",null,60],["Glute bridge",KC],["Hip thrust machine",null,120],["Abduction poulie",null,60]]],
+  ["Dos", [["Rowing haltère",KM],["Rowing barre",KC,120],["Pull-over poulie",null],["Tirage bras tendus",null],["Lombaires",null,60],["Tractions assistées",["assist. kg","reps"],120]]],
+  ["Pectoraux", [["Développé couché",KC,120],["Développé incliné haltères",KM,120],["Pec deck / butterfly",null],["Pompes",LW]]],
+  ["Épaules", [["Développé militaire haltères",KM,120],["Oiseau / rear delt",null,60],["Élévations frontales",KM,60],["Shrugs",KM,60]]],
+  ["Bras", [["Curl haltères",KM,60],["Curl marteau",KM,60],["Curl poulie",null,60],["Extension triceps poulie",null,60],["Dips",LW,90],["Barre au front",KC,75]]],
+  ["Abdos et gainage", [["Abdominaux à la machine",null,60],["Crunch poulie",null,60],["Russian twist",null,45],["Gainage latéral",KS,45],["Dead bug",["kg","reps"],45],["Roue abdominale",["kg","reps"],60]]],
+  ["Cardio", [["Vélo",["puissance","min"],0],["Rameur",["niveau","min"],0],["Elliptique",["niveau","min"],0],["Corde à sauter",["tours","min"],0],["Stairmaster",["niveau","min"],0]]]
+];
+/* Ajouter un exercice pendant une séance (catalogue = programme + historique, ou nouveau) */
+function exCatalog(){
+  const m = new Map();
+  S.program.forEach(d => (d.ex || []).forEach(e => { if(!m.has(e.name)) m.set(e.name, {id:e.id, name:e.name, sets:e.sets, reps:e.reps, rest:e.rest, u:e.u, from:d.day}); }));
+  S.sessions.forEach(s => s.ex.forEach(e => { if(!m.has(e.name)) m.set(e.name, {id:e.id, name:e.name, sets:Math.max(3, e.sets.length), reps:"10–12", rest:90, u:e.u, from:"historique"}); }));
+  EX_LIBRARY.forEach(([g, list]) => list.forEach(([name, u, rest]) => { if(!m.has(name)) m.set(name, {u: u || undefined, id:"lib-" + name.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-"), name, sets:3, reps:"10–12", rest:rest ?? 90, from:g}); }));
+  return [...m.values()].sort((a, b) => a.name.localeCompare(b.name, "fr"));
+}
+function addExToSession(dayId){
+  const dr = S.drafts[dayId], cat = exCatalog();
+  openModal(`<div class="row between"><h2 style="margin:0">Ajouter un exercice</h2><button class="icon-btn" id="mClose">Fermer</button></div>
+    <input id="axS" placeholder="Rechercher ou nommer un exercice…" style="margin-top:12px" autocomplete="off">
+    <button class="btn ghost block" style="margin-top:8px" id="axNew">+ Créer un nouvel exercice</button>
+    <div id="axL"></div>`);
+  const draw = () => { const q = $("#axS").value.trim().toLowerCase(), here = new Set(dr.ex.map(e => e.name));
+    const list = cat.filter(e => !q || e.name.toLowerCase().includes(q));
+    const order = [...S.program.map(d => d.day), "historique", ...EX_LIBRARY.map(g => g[0])];
+    const groups = [...new Set(list.map(e => e.from))].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    $("#axL").innerHTML = list.length ? groups.map(g => `<h3 style="margin:16px 0 2px">${esc(/^[A-Z]/.test(g) && !["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"].includes(g) ? g : g === "historique" ? "Déjà faits" : "Mon programme · " + g)}</h3>` + list.filter(e => e.from === g).map((e, k) => `<div class="food-pick" data-ax="${cat.indexOf(e)}"><span><b>${esc(e.name)}</b><br><span class="small muted">${e.sets} × ${esc(e.reps)} · ${esc(units(e).join(" / "))}</span></span><span class="pill ${here.has(e.name) ? "grey" : ""}">${here.has(e.name) ? "déjà là" : "+"}</span></div>`).join("")).join("") : `<p class="small muted">Aucun exercice trouvé : touche « Créer un nouvel exercice ».</p>`;
+    $("#axL").querySelectorAll("[data-ax]").forEach(el => el.onclick = () => axForm(dayId, cat[+el.dataset.ax])); };
+  draw(); $("#axS").oninput = draw; $("#mClose").onclick = closeModal;
+  $("#axNew").onclick = () => axForm(dayId, {name:$("#axS").value.trim(), sets:3, reps:"10–12", rest:90});
+}
+function axForm(dayId, e){
+  const dr = S.drafts[dayId], d = getDay(dayId), u = units(e);
+  openModal(`<button class="back" id="axBack">‹ Retour</button><h2 style="margin:4px 0">${e.id ? esc(e.name) : "Nouvel exercice"}</h2>
+    ${e.id ? "" : `<label class="f">Nom</label><input id="axN" value="${esc(e.name)}" placeholder="ex. Fentes arrière">`}
+    <div class="grid2"><div><label class="f">Séries</label><input id="axSets" inputmode="numeric" value="${e.sets}"></div><div><label class="f">Répétitions</label><input id="axReps" value="${esc(e.reps)}"></div></div>
+    <div class="grid2"><div><label class="f">Repos (secondes)</label><input id="axRest" inputmode="numeric" value="${e.rest || 0}"></div><div><label class="f">Champ 1 / champ 2</label>
+      <select id="axU">${[["kg","reps"],["kg/côté","reps"],["kg/main","reps"],["lest kg","reps"],["kg","sec"],["km/h","min"]].map(o => `<option ${o.join("/") === u.join("/") ? "selected" : ""}>${o.join(" / ")}</option>`).join("")}${[["kg","reps"],["kg/côté","reps"],["kg/main","reps"],["lest kg","reps"],["kg","sec"],["km/h","min"]].some(o => o.join("/") === u.join("/")) ? "" : `<option selected>${esc(u.join(" / "))}</option>`}</select></div></div>
+    <label class="f" style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="axProg" style="width:22px;height:22px;accent-color:var(--pink)"> Ajouter aussi au programme du ${esc(d.day.toLowerCase())}</label>
+    <button class="btn block" style="margin-top:16px" id="axOk">Ajouter à la séance</button>`);
+  $("#axBack").onclick = () => addExToSession(dayId);
+  $("#axOk").onclick = () => {
+    const name = e.id ? e.name : $("#axN").value.trim(); if(!name){ toast("Donne un nom à l'exercice"); return; }
+    const def = {sets:Math.max(1, Math.min(10, parseInt($("#axSets").value) || 3)), reps:$("#axReps").value.trim() || "10", rest:Math.max(0, parseInt($("#axRest").value) || 0), u:$("#axU").value.split("/").map(x => x.trim())};
+    if(def.u.join("/") === "kg/reps") delete def.u;
+    let id = e.id || ("x" + uid());
+    if(dr.ex.some(x => x.id === id)) id = id + "-" + uid().slice(-4);   // même exercice une 2e fois
+    dr.ex.push({id, name, done:false, def:{...def, ref:e.ref}, sets:Array.from({length:def.sets}, () => ({a:"", b:"", ok:false}))});
+    if(dr.removed) dr.removed = dr.removed.filter(x => x !== id);
+    if($("#axProg").checked && !d.ex.some(x => x.id === id)) d.ex.push({id, name, ...def});
+    save(); closeModal(); toast(name + " ajouté ✓"); rerender(); setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 50);
+  };
 }
 /* Suggestion de progression : toutes les séries de la dernière fois au haut de la fourchette → augmenter */
 function suggestion(def, last){
@@ -513,7 +575,7 @@ function finishSession(){
   const filled = dr.ex.some(e => e.sets.some(s => s.a || s.b)) || dr.ex.some(e => e.done);
   if(!filled && !confirm("Aucune valeur saisie. Valider quand même ?")) return;
   const sess = {id:uid(), dayId:d.id, day:d.day, title:d.title, date:new Date().toISOString(), start:dr.start, note:dr.note.trim(),
-    ex: dr.ex.map(e => ({id:e.id, name:e.name, done:e.done, u:units(d.ex.find(x => x.id === e.id) || {}), sets:e.sets.filter(s => s.a !== "" || s.b !== "").map(s => ({a:s.a, b:s.b}))}))};
+    ex: dr.ex.map(e => ({id:e.id, name:e.name, done:e.done, u:units(d.ex.find(x => x.id === e.id) || e.def || {}), sets:e.sets.filter(s => s.a !== "" || s.b !== "").map(s => ({a:s.a, b:s.b}))}))};
   // records automatiques
   const msgs = [];
   const pull = sess.ex.find(e => e.id === "tractions");
@@ -980,7 +1042,7 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance ATHLETIC depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 3.6</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 3.7</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   app.querySelectorAll("[data-pref]").forEach(c => c.onchange = () => { S.prefs = {...P(), [c.dataset.pref]: c.checked}; save(); });

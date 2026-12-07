@@ -425,7 +425,7 @@ function renderSession(app){
             <div class="presc">${def.sets} × ${esc(def.reps)}${def.rest ? " · repos " + fmtRest(def.rest) : ""}</div>
             ${def.ref ? `<div class="ref">${esc(def.ref)}</div>` : ""}</div>
         </div>
-        ${last ? `<div class="last"><span><b>Dernière fois</b> (${fmtDate(last.s.date, {day:"numeric", month:"short"})}) : ${esc(last.e.sets.filter(x => x.a || x.b).map(x => (x.a || "–") + " " + u[0] + " × " + (x.b || "–")).join(" · "))}</span><button class="btn sm light" data-act="reuse">Reprendre</button></div>` : ""}
+        ${last ? `<div class="last"><span><b>Dernière fois</b> (${fmtDate(last.s.date, {day:"numeric", month:"short"})}) : ${esc(last.e.sets.filter(x => x.a || x.b).map(x => (x.a || "–") + " " + u[0] + " × " + (x.b || "–")).join(" · "))}</span><button class="btn sm light" data-act="reuse">Copier</button></div>` : ""}
         ${suggestion(def, last)}
         ${e.id === "handstand" ? `<button class="btn sm" style="margin-top:10px" data-act="chrono">⏱ Chrono handstand</button>` : ""}
         <div class="sets">${e.sets.map((s, j) => `
@@ -453,7 +453,7 @@ function renderSession(app){
 
   $("#back").onclick = () => { save(); view = null; render(); };
   $("#note").oninput = ev => { dr.note = ev.target.value; save(); };
-  app.querySelectorAll(".ex input").forEach(inp => inp.oninput = ev => {
+  app.querySelectorAll(".ex input").forEach(inp => inp.onchange = inp.oninput = ev => {
     const i = +ev.target.closest(".ex").dataset.i, j = +ev.target.closest(".set").dataset.j;
     dr.ex[i].sets[j][ev.target.dataset.f] = ev.target.value.trim(); save();
   });
@@ -463,7 +463,10 @@ function renderSession(app){
     if(act === "setok"){ const j = +ev.target.closest(".set").dataset.j, s = e.sets[j]; s.ok = !s.ok;
       if(s.ok){ if(j === e.sets.length - 1 || e.sets.every(x => x.ok)) { e.done = e.sets.every(x => x.ok); } if(def.rest && !e.sets.every(x => x.ok)) startTimer(def.rest, e.name); } else e.done = false; }
     if(act === "reuse"){ const last = lastFor(view.dayId, e.id, e.name); if(last){ const ls = last.e.sets.filter(x => x.a || x.b);
-      e.sets = Array.from({length:Math.max(e.sets.length, ls.length)}, (_, k) => ({a: ls[k] ? ls[k].a : (ls[ls.length-1]||{}).a || "", b: ls[k] ? ls[k].b : (ls[ls.length-1]||{}).b || "", ok:false})); toast("Charges reprises, modifiables"); } }
+      // ne remplit que les cases encore vides : ce qui a déjà été saisi n'est jamais écrasé
+      while(e.sets.length < ls.length) e.sets.push({a:"", b:"", ok:false});
+      let n = 0; e.sets.forEach((s, k) => { const src = ls[k] || ls[ls.length-1] || {}; if(s.a === "" && src.a){ s.a = src.a; n++; } if(s.b === "" && src.b){ s.b = src.b; n++; } });
+      toast(n ? "Charges de la dernière fois copiées dans les cases vides" : "Tes valeurs sont déjà remplies, rien n'a été remplacé"); } }
     if(act === "chrono"){ openChrono(i); return; }
     if(act === "addset"){ const p = e.sets[e.sets.length-1] || {a:"", b:""}; e.sets.push({a:p.a, b:p.b, ok:false}); }
     if(act === "delset" && e.sets.length > 1) e.sets.pop();
@@ -936,7 +939,7 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance ATHLETIC depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 3.4</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 3.5</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   $("#sGoals").onclick = goalsSheet;
@@ -1061,6 +1064,7 @@ function editEx(dayId, i){
 load(); render();
 if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 document.addEventListener("visibilitychange", () => { if(document.hidden) save(); });
+window.addEventListener("pagehide", save);
 </script>
 </body>
 </html>

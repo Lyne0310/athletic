@@ -1,5 +1,5 @@
 // ATHLETIC – service worker : fonctionnement hors ligne
-const CACHE = "athletic-pink-cache-v3-6";
+const CACHE = "athletic-pink-cache-v3-7";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", e => {

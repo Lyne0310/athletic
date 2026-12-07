@@ -238,10 +238,10 @@ const DEFAULT_GOALS = {kcal:"", p:"", c:"", f:"", water:2000, crea:3};
 /* ================= Données ================= */
 const clone = o => JSON.parse(JSON.stringify(o));
 function blank(){ return {v:3, program:clone(DEFAULT_DAYS), sessions:[], drafts:{}, records:{pullups:[], handstand:[]},
-  foods:clone(DEFAULT_FOODS), favMeals:[], log:{}, goals:clone(DEFAULT_GOALS), body:[]}; }
+  foods:clone(DEFAULT_FOODS), favMeals:[], log:{}, goals:clone(DEFAULT_GOALS), body:[], prefs:{sound:true, silent:true, wake:true}}; }
 function migrate(){
   const b = blank();
-  ["foods","favMeals","log","goals","body","records","drafts","sessions"].forEach(k => { if(S[k] == null) S[k] = b[k]; });
+  ["foods","favMeals","log","goals","body","records","drafts","sessions","prefs"].forEach(k => { if(S[k] == null) S[k] = b[k]; });
   S.v = 3;
 }
 let S;
@@ -404,7 +404,7 @@ function openSession(dayId){
     d.ex.forEach(e => { if(!dr.ex.find(x => x.id === e.id)) dr.ex.push({id:e.id, name:e.name, done:false, sets:Array.from({length:e.sets}, () => ({a:"", b:"", ok:false}))}); });
   }
   save();
-  view = {type:"session", dayId};
+  view = {type:"session", dayId}; keepAwake(true);
   render(); window.scrollTo(0,0);
 }
 function renderSession(app){
@@ -451,7 +451,7 @@ function renderSession(app){
   const upd = () => { const t = Math.floor((Date.now() - new Date(dr.start)) / 60000); const el = $("#elapsed"); if(el) el.textContent = `Démarrée il y a ${t < 60 ? t + " min" : Math.floor(t/60) + " h " + String(t%60).padStart(2,"0")}`; };
   upd(); clearInterval(tick); tick = setInterval(() => { if(view && view.type === "session") upd(); else clearInterval(tick); }, 30000);
 
-  $("#back").onclick = () => { save(); view = null; render(); };
+  $("#back").onclick = () => { save(); view = null; keepAwake(false); render(); };
   $("#note").oninput = ev => { dr.note = ev.target.value; save(); };
   app.querySelectorAll(".ex input").forEach(inp => inp.onchange = inp.oninput = ev => {
     const i = +ev.target.closest(".ex").dataset.i, j = +ev.target.closest(".set").dataset.j;
@@ -461,7 +461,7 @@ function renderSession(app){
     const card = ev.target.closest(".ex"), i = +card.dataset.i, e = dr.ex[i], def = exDef(e.id), act = b.dataset.act;
     if(act === "done"){ e.done = !e.done; if(e.done) e.sets.forEach(s => { if(s.a || s.b) s.ok = true; }); }
     if(act === "setok"){ const j = +ev.target.closest(".set").dataset.j, s = e.sets[j]; s.ok = !s.ok;
-      if(s.ok){ if(j === e.sets.length - 1 || e.sets.every(x => x.ok)) { e.done = e.sets.every(x => x.ok); } if(def.rest && !e.sets.every(x => x.ok)) startTimer(def.rest, e.name); } else e.done = false; }
+      if(s.ok){ if(j === e.sets.length - 1 || e.sets.every(x => x.ok)) { e.done = e.sets.every(x => x.ok); } if(def.rest) startTimer(def.rest, e.sets.every(x => x.ok) ? e.name + " terminé" : e.name); } else e.done = false; }
     if(act === "reuse"){ const last = lastFor(view.dayId, e.id, e.name); if(last){ const ls = last.e.sets.filter(x => x.a || x.b);
       // ne remplit que les cases encore vides : ce qui a déjà été saisi n'est jamais écrasé
       while(e.sets.length < ls.length) e.sets.push({a:"", b:"", ok:false});
@@ -520,28 +520,62 @@ function finishSession(){
   if(pull){ const m = Math.max(0, ...pull.sets.map(s => num(s.b) || 0)); if(m > 0){ const prev = best("pullups"); S.records.pullups.push({date:sess.date, value:m}); if(m > prev) msgs.push(`Nouveau record : ${m} tractions !`); } }
   const hs = sess.ex.find(e => e.id === "handstand");
   if(hs){ const m = Math.max(0, ...hs.sets.map(s => num(s.a) || 0)); if(m > 0){ const prev = best("handstand"); S.records.handstand.push({date:sess.date, value:m}); if(m > prev) msgs.push(`Nouveau record handstand : ${m} s !`); } }
-  S.sessions.push(sess); delete S.drafts[d.id]; save(); stopTimer();
+  S.sessions.push(sess); delete S.drafts[d.id]; save(); stopTimer(); keepAwake(false);
   view = null; tab = "home"; render(); window.scrollTo(0,0);
   toast(msgs.length ? "🎉 " + msgs.join(" ") : "Séance validée et archivée ✓");
 }
 
 /* ================= Minuteur de repos ================= */
-let tEnd = 0, tInt = null, audioCtx = null;
-function beep(){ try{ audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); [0, .25, .5].forEach(t => { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination); g.gain.setValueAtTime(.2, audioCtx.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, audioCtx.currentTime + t + .2); o.start(audioCtx.currentTime + t); o.stop(audioCtx.currentTime + t + .2); }); }catch(e){} if(navigator.vibrate) navigator.vibrate([200,100,200]); }
+let tEnd = 0, tInt = null, audioCtx = null, warned = false, wakeLock = null;
+const P = () => S.prefs || {};
+function audio(){
+  try{
+    // iOS 17+ : jouer le son même si l'iPhone est en mode silencieux
+    if(P().silent !== false && navigator.audioSession) navigator.audioSession.type = "playback";
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if(audioCtx.state === "suspended") audioCtx.resume();
+  }catch(e){}
+  return audioCtx;
+}
+function tone(freq, t, dur, vol = .35){
+  const a = audioCtx, o = a.createOscillator(), g = a.createGain();
+  o.type = "sine"; o.frequency.value = freq; o.connect(g); g.connect(a.destination);
+  g.gain.setValueAtTime(0.0001, a.currentTime + t); g.gain.exponentialRampToValueAtTime(vol, a.currentTime + t + .02);
+  g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + t + dur); o.start(a.currentTime + t); o.stop(a.currentTime + t + dur + .05);
+}
+/* sonnerie de fin de repos : petite mélodie montante, jouée 2 fois */
+function ring(){
+  if(P().sound !== false && audio()) try{ [0, 1.1].forEach(r => [[659,0],[784,.16],[988,.32],[1319,.5]].forEach(([f, t]) => tone(f, r + t, t === .5 ? .45 : .16))); }catch(e){}
+  if(navigator.vibrate) navigator.vibrate([300,150,300,150,300]);
+}
+function warnBeep(){ if(P().sound !== false && audio()) try{ tone(880, 0, .12, .2); }catch(e){} if(navigator.vibrate) navigator.vibrate(100); }
+async function keepAwake(on){
+  try{
+    if(on && P().wake !== false && "wakeLock" in navigator){ if(!wakeLock) wakeLock = await navigator.wakeLock.request("screen"); wakeLock.onrelease = () => { wakeLock = null; }; }
+    if(!on && wakeLock){ await wakeLock.release(); wakeLock = null; }
+  }catch(e){}
+}
 function startTimer(sec, label){
-  try{ audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); if(audioCtx.state === "suspended") audioCtx.resume(); }catch(e){}
+  audio(); keepAwake(true); warned = sec <= 12;
   tEnd = Date.now() + sec * 1000; $("#timerLabel").textContent = "Repos · " + label; $("#timer").classList.add("show"); $("#timer").classList.remove("end");
   clearInterval(tInt); tInt = setInterval(drawTimer, 250); drawTimer();
 }
 function drawTimer(){
   const left = Math.round((tEnd - Date.now()) / 1000);
-  if(left <= 0){ $("#timerVal").textContent = "C'est reparti !"; if(!$("#timer").classList.contains("end")){ $("#timer").classList.add("end"); beep(); setTimeout(() => { if($("#timer").classList.contains("end")) stopTimer(); }, 6000); } return; }
+  if(left <= 0){
+    if(!$("#timer").classList.contains("end")){ $("#timer").classList.add("end"); $("#timerVal").textContent = "C'est reparti !"; ring(); setTimeout(() => { if($("#timer").classList.contains("end")) stopTimer(); }, 8000); }
+    return;
+  }
+  if(left <= 10 && !warned){ warned = true; warnBeep(); }
   $("#timerVal").textContent = Math.floor(left/60) + ":" + String(left%60).padStart(2,"0");
 }
 function stopTimer(){ clearInterval(tInt); $("#timer").classList.remove("show","end"); }
 $("#tStop").onclick = stopTimer;
-$("#tPlus").onclick = () => { tEnd = Math.max(tEnd, Date.now()) + 15000; $("#timer").classList.remove("end"); drawTimer(); };
+$("#tPlus").onclick = () => { tEnd = Math.max(tEnd, Date.now()) + 15000; if(tEnd - Date.now() > 10000) warned = false; $("#timer").classList.remove("end"); drawTimer(); };
 $("#tMinus").onclick = () => { tEnd -= 15000; drawTimer(); };
+document.addEventListener("visibilitychange", () => {
+  if(!document.hidden){ if(view && view.type === "session") keepAwake(true); if($("#timer").classList.contains("show")) drawTimer(); }
+});
 
 /* ================= Suivi : historique + progrès ================= */
 function renderHistory(app){
@@ -922,6 +956,13 @@ function renderSettings(app){
       ${S.program.map(d => `<div class="row between" style="padding:9px 0;border-top:1px solid var(--line)"><span><b>${esc(d.day)}</b> <span class="muted small">${esc(d.title)}</span></span><button class="icon-btn" data-edit="${d.id}">Modifier</button></div>`).join("")}
       <button class="btn sm light" style="margin-top:10px" id="resetProg">Restaurer le programme d'origine</button>
     </div>
+    <h2>Minuteur de repos</h2>
+    <div class="card">
+      ${[["sound","Sonnerie à la fin du repos","Mélodie + petit bip 10 s avant la fin"],["silent","Sonner même en mode silencieux","Nécessite iOS 17 ou plus"],["wake","Garder l'écran allumé pendant la séance","Le son ne peut pas jouer écran verrouillé"]].map(([k, l, d], i) => `
+        <label class="row between" style="padding:9px 0;${i ? "border-top:1px solid var(--line)" : ""}"><span><b>${l}</b><br><span class="small muted">${d}</span></span>
+        <input type="checkbox" data-pref="${k}" ${P()[k] !== false ? "checked" : ""} style="width:24px;height:24px;flex:none;accent-color:var(--pink)"></label>`).join("")}
+      <button class="btn sm ghost" style="margin-top:10px" id="testRing">🔔 Tester la sonnerie</button>
+    </div>
     <h2>Nutrition</h2>
     <div class="card">
       <div class="row between" style="padding:4px 0"><span><b>Objectifs du jour</b><br><span class="small muted">${S.goals.kcal ? S.goals.kcal + " kcal" : "non fixés"}${S.goals.p ? " · " + S.goals.p + " g prot." : ""}</span></span><button class="icon-btn" id="sGoals">Modifier</button></div>
@@ -939,9 +980,11 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance ATHLETIC depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 3.5</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 3.6</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
+  app.querySelectorAll("[data-pref]").forEach(c => c.onchange = () => { S.prefs = {...P(), [c.dataset.pref]: c.checked}; save(); });
+  $("#testRing").onclick = () => { audio(); ring(); };
   $("#sGoals").onclick = goalsSheet;
   $("#sFoods").onclick = foodsManager;
   $("#exp").onclick = exportData;

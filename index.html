@@ -181,51 +181,44 @@ details summary::-webkit-details-marker{display:none}
 /* ================= Programme par défaut (issu du programme ATHLETIC) =================
    u = libellés des deux champs de saisie ; rest = repos conseillé en secondes ; ref = repère du bilan */
 const DEFAULT_DAYS = [
-  {id:"lun", day:"Lundi", title:"Quadriceps / ischios / mollets + abdos", dur:"≈ 85 min", ex:[
-    {id:"hack", name:"Hack squat", sets:4, reps:"8–10", rest:150, u:["kg/côté","reps"]},
+  {id:"lun", day:"Lundi", title:"Jambes / quadriceps", dur:"65–75 min", ex:[
+    {id:"hack", name:"Hack squat", sets:3, reps:"8–10", rest:150, u:["kg/côté","reps"]},
     {id:"presse", name:"Presse à cuisses", sets:3, reps:"10–12", rest:120, u:["kg/côté","reps"]},
-    {id:"legext", name:"Leg extension", sets:3, reps:"12–15", rest:75},
+    {id:"legext", name:"Leg extension", sets:3, reps:"10–12", rest:75},
     {id:"legcurl", name:"Leg curl", sets:3, reps:"10–12", rest:75},
-    {id:"mollets", name:"Mollets", sets:2, reps:"12–15", rest:60},
-    {id:"roue", name:"Roue abdominale", sets:3, reps:"8–10", rest:60, ref:"Version facile : à genoux, amplitude courte"},
-    {id:"gainlat", name:"Gainage latéral", sets:2, reps:"30–45 s / côté", rest:45, u:["kg","sec"]}
+    {id:"mollets", name:"Mollets", sets:2, reps:"12–15", rest:60}
   ]},
-  {id:"mar", day:"Mardi", title:"Fessiers A (lourd)", dur:"≈ 70 min", ex:[
-    {id:"hipthrust", name:"Hip thrust", sets:4, reps:"8–10", rest:150, u:["kg/côté","reps"]},
-    {id:"rdl", name:"RDL (haltères)", sets:3, reps:"8–10", rest:150, u:["kg/main","reps"]},
-    {id:"bulgare", name:"Bulgarian split squat", sets:3, reps:"10 / jambe", rest:90, u:["kg/main","reps"]},
-    {id:"abduction", name:"Hip abduction", sets:3, reps:"12–15", rest:30, ref:"Enchaîner avec le kickback, puis repos"},
-    {id:"kickback", name:"Kickback poulie", sets:2, reps:"12 / jambe", rest:75}
-  ]},
-  {id:"mer", day:"Mercredi", title:"Haut du corps A : dos + handstand + abdos", dur:"≈ 85 min", ex:[
-    {id:"handstand", name:"Handstand + mobilité", sets:3, reps:"15 min · pike hold sur box 20–30 s", rest:60, u:["tenue s","essais"]},
+  {id:"mar", day:"Mardi", title:"Dos / biceps / tractions", dur:"70–85 min", ex:[
     {id:"tractions", name:"Tractions strictes", sets:3, reps:"4–5", rest:180, u:["lest kg","reps"]},
     {id:"tirvert", name:"Tirage vertical", sets:3, reps:"8–12", rest:120},
     {id:"lowrow", name:"Low row", sets:3, reps:"10–12", rest:90},
-    {id:"elevlat", name:"Élévations latérales", sets:3, reps:"12–15", rest:60},
-    {id:"biceps", name:"Biceps", sets:2, reps:"10–12", rest:30, ref:"Enchaîner avec le face pull, puis repos"},
-    {id:"facepull", name:"Face pull", sets:2, reps:"12–15", rest:60},
-    {id:"releves", name:"Relevés de jambes", sets:3, reps:"8–12", rest:60, u:["kg","reps"]},
-    {id:"hollow", name:"Hollow body (au sol)", sets:3, reps:"20–30 s", rest:45, u:["kg","sec"], ref:"Sur le dos, bas du dos collé au sol · facile : genoux pliés"}
+    {id:"tirhoriz", name:"Tirage horizontal", sets:2, reps:"10–12", rest:90},
+    {id:"biceps", name:"Biceps", sets:3, reps:"10–12", rest:75},
+    {id:"facepull", name:"Face pull", sets:2, reps:"12–15", rest:60}
   ]},
-  {id:"jeu", day:"Jeudi", title:"Récupération", rest:true, text:"Repos, marche ou mobilité facultative."},
-  {id:"ven", day:"Vendredi", title:"Fessiers B (volume) + cardio + abdos", dur:"≈ 85 min", ex:[
-    {id:"hipthrust", name:"Hip thrust", sets:3, reps:"12–15", rest:90, u:["kg/côté","reps"], ref:"Plus léger que mardi, contraction en haut"},
-    {id:"pressehaut", name:"Presse pieds hauts", sets:3, reps:"10–12", rest:120, u:["kg/côté","reps"]},
-    {id:"legcurl", name:"Leg curl", sets:3, reps:"12", rest:75},
-    {id:"abduction", name:"Hip abduction", sets:3, reps:"15–20", rest:60},
-    {id:"tapis", name:"Tapis incliné", sets:1, reps:"20–25 min", rest:0, u:["km/h","min"]},
+  {id:"mer", day:"Mercredi", title:"Récupération", rest:true, text:"Repos, marche ou mobilité facultative."},
+  {id:"jeu", day:"Jeudi", title:"Fessiers / ischio-jambiers", dur:"75–85 min", ex:[
+    {id:"rdl", name:"RDL (haltères)", sets:3, reps:"8–10", rest:150, u:["kg/main","reps"]},
+    {id:"hipthrust", name:"Hip thrust", sets:3, reps:"8–12", rest:150, u:["kg/côté","reps"]},
+    {id:"bulgare", name:"Bulgarian split squat", sets:3, reps:"10 / jambe", rest:90},
+    {id:"legcurl", name:"Leg curl", sets:3, reps:"10–12", rest:75},
+    {id:"abduction", name:"Hip abduction", sets:3, reps:"12–15", rest:60}
+  ]},
+  {id:"ven", day:"Vendredi", title:"Haut du corps complet", dur:"70–80 min", ex:[
+    {id:"chest", name:"Chest press", sets:3, reps:"10–12", rest:90},
+    {id:"epaules", name:"Développé épaules", sets:3, reps:"8–10", rest:120},
+    {id:"elevlat", name:"Élévations latérales", sets:3, reps:"12–15", rest:60},
+    {id:"tirhoriz", name:"Tirage horizontal", sets:3, reps:"10–12", rest:90},
+    {id:"triceps", name:"Triceps", sets:3, reps:"10–12", rest:75},
+    {id:"biceps", name:"Biceps", sets:2, reps:"10–12", rest:75}
+  ]},
+  {id:"sam", day:"Samedi", title:"Cardio / abdos / handstand", dur:"65–80 min", ex:[
+    {id:"handstand", name:"Handstand + mobilité", sets:3, reps:"20 min au total", rest:60, u:["tenue s","essais"]},
+    {id:"tapis", name:"Tapis incliné", sets:1, reps:"25–30 min", rest:0, u:["km/h","min"]},
     {id:"crunch", name:"Crunch lesté", sets:3, reps:"15", rest:60},
     {id:"obliques", name:"Obliques", sets:3, reps:"15–20", rest:60},
+    {id:"releves", name:"Relevés de jambes", sets:3, reps:"12", rest:60, u:["kg","reps"]},
     {id:"gainage", name:"Gainage", sets:2, reps:"45–60 s", rest:60, u:["kg","sec"]}
-  ]},
-  {id:"sam", day:"Samedi", title:"Haut du corps B : poussée + handstand", dur:"≈ 75 min", ex:[
-    {id:"handstand", name:"Handstand + mobilité", sets:3, reps:"15 min · pike hold / montées au mur", rest:60, u:["tenue s","essais"]},
-    {id:"epaules", name:"Développé épaules", sets:3, reps:"8–10", rest:120},
-    {id:"pompes", name:"Pompes", sets:3, reps:"6–10", rest:90, u:["lest kg","reps"], ref:"Progression : mains surélevées → sol → pieds surélevés"},
-    {id:"tirhoriz", name:"Tirage horizontal", sets:3, reps:"10–12", rest:90},
-    {id:"dips", name:"Dips assistés", sets:3, reps:"6–10", rest:90, u:["assist. kg","reps"], ref:"Machine ou élastique : réduis l'assistance au fil des semaines"},
-    {id:"lsit", name:"L-sit", sets:3, reps:"10–15 s", rest:60, u:["kg","sec"], ref:"Progression : jambes pliées sur parallettes ou bancs"}
   ]},
   {id:"dim", day:"Dimanche", title:"Récupération", rest:true, text:"Repos complet ou activité douce."}
 ];
@@ -254,12 +247,13 @@ function blank(){ return {v:3, program:clone(DEFAULT_DAYS), sessions:[], drafts:
 function migrate(){
   const b = blank();
   ["foods","favMeals","log","goals","body","records","drafts","sessions","prefs"].forEach(k => { if(S[k] == null) S[k] = b[k]; });
-  if(!S.prog5v2){
+  // retour au programme d'origine (annule la version 4.0 du 8 déc.), en gardant les repères par exercice
+  if(S.prog5v2 && !S.progOrig){
     const keep = {}; (S.program || []).forEach(d => (d.ex || []).forEach(e => { if(e.ref && /^(Repère|Record|Habituel)/.test(e.ref)) keep[e.id] = e.ref; }));
     S.program = clone(DEFAULT_DAYS);
-    S.program.forEach(d => (d.ex || []).forEach(e => { if(keep[e.id] && !e.ref) e.ref = keep[e.id]; }));
-    S.prog5v2 = true;
+    S.program.forEach(d => (d.ex || []).forEach(e => { if(keep[e.id]) e.ref = keep[e.id]; }));
   }
+  S.progOrig = true;
   S.v = 3;
 }
 let S;
@@ -1121,7 +1115,7 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance ATHLETIC depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 4.0</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 4.1</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   app.querySelectorAll("[data-pref]").forEach(c => c.onchange = () => { S.prefs = {...P(), [c.dataset.pref]: c.checked}; save(); });

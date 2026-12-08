@@ -189,6 +189,15 @@ const DEFAULT_DAYS = [   // ATHLETIC 2.0 (validé le 8 déc. 2026)
     {id:"legext", name:"Leg extension", sets:3, reps:"12", rest:75},
     {id:"mollets", name:"Mollets", sets:3, reps:"15", rest:60}
   ]},
+  {id:"mar", day:"Mardi", title:"Fessiers A : force et stabilité", dur:"≤ 90 min", ex:[
+    {id:"echauf", name:"Échauffement vélo / tapis", sets:1, reps:"5–8 min", rest:0, u:["vitesse/niv.","min"], ref:"Allure facile à modérée : tu dois pouvoir parler"},
+    {id:"rdl", name:"RDL (haltères)", sets:3, reps:"8–10", rest:150, u:["kg/main","reps"], ref:"Technique stricte, 1 à 3 reps en réserve"},
+    {id:"hipthrust", name:"Hip thrust", sets:3, reps:"8–12", rest:150, u:["kg/côté","reps"], ref:"Technique stricte, 1 à 3 reps en réserve"},
+    {id:"bulgare", name:"Bulgarian split squat", sets:3, reps:"10 / jambe", rest:90},
+    {id:"legcurl", name:"Leg curl", sets:3, reps:"12", rest:75},
+    {id:"abduction", name:"Hip abduction", sets:3, reps:"15", rest:60},
+    {id:"pallof", name:"Pallof press", sets:2, reps:"12 / côté", rest:60, ref:"Poulie à hauteur de poitrine, de côté : tendre les bras sans tourner"}
+  ]},
   {id:"mer", day:"Mercredi", title:"Récupération", rest:true, text:"Repos / mobilité douce facultative."},
   {id:"jeu", day:"Jeudi", title:"Haut du corps : tractions et poussée", dur:"≤ 90 min", ex:[
     {id:"echauf", name:"Échauffement vélo / tapis", sets:1, reps:"5–8 min", rest:0, u:["vitesse/niv.","min"], ref:"Allure facile à modérée : tu dois pouvoir parler"},
@@ -199,15 +208,6 @@ const DEFAULT_DAYS = [   // ATHLETIC 2.0 (validé le 8 déc. 2026)
     {id:"elevlat", name:"Élévations latérales", sets:2, reps:"12–15", rest:60},
     {id:"biceps", name:"Biceps", sets:2, reps:"10–12", rest:75},
     {id:"triceps", name:"Triceps", sets:2, reps:"10–12", rest:75}
-  ]},
-  {id:"mar", day:"Mardi", title:"Fessiers A : force et stabilité", dur:"≤ 90 min", ex:[
-    {id:"echauf", name:"Échauffement vélo / tapis", sets:1, reps:"5–8 min", rest:0, u:["vitesse/niv.","min"], ref:"Allure facile à modérée : tu dois pouvoir parler"},
-    {id:"rdl", name:"RDL (haltères)", sets:3, reps:"8–10", rest:150, u:["kg/main","reps"], ref:"Technique stricte, 1 à 3 reps en réserve"},
-    {id:"hipthrust", name:"Hip thrust", sets:3, reps:"8–12", rest:150, u:["kg/côté","reps"], ref:"Technique stricte, 1 à 3 reps en réserve"},
-    {id:"bulgare", name:"Bulgarian split squat", sets:3, reps:"10 / jambe", rest:90},
-    {id:"legcurl", name:"Leg curl", sets:3, reps:"12", rest:75},
-    {id:"abduction", name:"Hip abduction", sets:3, reps:"15", rest:60},
-    {id:"pallof", name:"Pallof press", sets:2, reps:"12 / côté", rest:60, ref:"Poulie à hauteur de poitrine, de côté : tendre les bras sans tourner"}
   ]},
   {id:"ven", day:"Vendredi", title:"Fessiers B (machines)", dur:"≤ 90 min", ex:[
     {id:"echauf", name:"Échauffement vélo / tapis", sets:1, reps:"5–8 min", rest:0, u:["vitesse/niv.","min"], ref:"Allure facile à modérée : tu dois pouvoir parler"},

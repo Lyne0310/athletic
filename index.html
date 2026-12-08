@@ -183,10 +183,10 @@ details summary::-webkit-details-marker{display:none}
 const DEFAULT_DAYS = [   // ATHLETIC 2.0 (validé le 8 déc. 2026)
   {id:"lun", day:"Lundi", title:"Jambes : force et explosivité", dur:"≤ 90 min", ex:[
     {id:"echauf", name:"Échauffement vélo / tapis", sets:1, reps:"5–8 min", rest:0, u:["vitesse/niv.","min"], ref:"Allure facile à modérée : tu dois pouvoir parler"},
-    {id:"squatjump", name:"Squat jump", sets:3, reps:"5", rest:90, u:["lest kg","reps"], ref:"Réceptions souples et contrôlées ; arrêter si la qualité des sauts baisse"},
     {id:"hack", name:"Hack squat", sets:3, reps:"8–10", rest:150, u:["kg/côté","reps"]},
     {id:"presse", name:"Presse à cuisses", sets:3, reps:"10", rest:120, u:["kg/côté","reps"]},
     {id:"legext", name:"Leg extension", sets:3, reps:"12", rest:75},
+    {id:"legcurl", name:"Leg curl", sets:3, reps:"10–12", rest:75},
     {id:"mollets", name:"Mollets", sets:3, reps:"15", rest:60}
   ]},
   {id:"mar", day:"Mardi", title:"Fessiers A : force et stabilité", dur:"≤ 90 min", ex:[
@@ -280,6 +280,15 @@ function migrate(){
     if(ma && je){ [ma.title, je.title] = [je.title.replace(/^Fessiers et ischios/, "Fessiers A"), ma.title.replace(/^Haut du corps A/, "Haut du corps")]; [ma.ex, je.ex] = [je.ex, ma.ex]; [ma.dur, je.dur] = [je.dur, ma.dur]; }
     S.program.forEach(d => (d.ex || []).forEach(e => { if(e.ref === "Plus léger que jeudi, contraction en haut") e.ref = "Plus léger que mardi, contraction en haut"; }));
     S.prog20c = true;
+  }
+  // 8 déc. : lundi, squat jump remplacé par leg curl après le leg extension (validé)
+  if(!S.prog20d){
+    const lu = S.program.find(d => d.id === "lun");
+    if(lu && lu.ex){
+      lu.ex = lu.ex.filter(e => e.id !== "squatjump");
+      if(!lu.ex.some(e => e.id === "legcurl")){ const i = lu.ex.findIndex(e => e.id === "legext"); lu.ex.splice(i >= 0 ? i + 1 : lu.ex.length, 0, {id:"legcurl", name:"Leg curl", sets:3, reps:"10–12", rest:75}); }
+    }
+    S.prog20d = true;
   }
   S.v = 3;
 }
@@ -1119,7 +1128,7 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance ATHLETIC depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 4.6</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 4.7</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   app.querySelectorAll("[data-pref]").forEach(c => c.onchange = () => { S.prefs = {...P(), [c.dataset.pref]: c.checked}; save(); });

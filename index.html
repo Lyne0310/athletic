@@ -180,47 +180,55 @@ details summary::-webkit-details-marker{display:none}
 "use strict";
 /* ================= Programme par défaut (issu du programme ATHLETIC) =================
    u = libellés des deux champs de saisie ; rest = repos conseillé en secondes ; ref = repère du bilan */
-const DEFAULT_DAYS = [
-  {id:"lun", day:"Lundi", title:"Jambes / quadriceps", dur:"65–75 min", ex:[
+const DEFAULT_DAYS = [   // ATHLETIC 2.0 (validé le 8 déc. 2026)
+  {id:"lun", day:"Lundi", title:"Jambes : force et explosivité", dur:"≤ 90 min", ex:[
+    {id:"echauf", name:"Échauffement vélo / tapis", sets:1, reps:"5–8 min", rest:0, u:["vitesse/niv.","min"], ref:"Allure facile à modérée : tu dois pouvoir parler"},
+    {id:"squatjump", name:"Squat jump", sets:3, reps:"5", rest:90, u:["lest kg","reps"], ref:"Réceptions souples et contrôlées ; arrêter si la qualité des sauts baisse"},
     {id:"hack", name:"Hack squat", sets:3, reps:"8–10", rest:150, u:["kg/côté","reps"]},
-    {id:"presse", name:"Presse à cuisses", sets:3, reps:"10–12", rest:120, u:["kg/côté","reps"]},
-    {id:"legext", name:"Leg extension", sets:3, reps:"10–12", rest:75},
-    {id:"legcurl", name:"Leg curl", sets:3, reps:"10–12", rest:75},
-    {id:"mollets", name:"Mollets", sets:2, reps:"12–15", rest:60}
+    {id:"presse", name:"Presse à cuisses", sets:3, reps:"10", rest:120, u:["kg/côté","reps"]},
+    {id:"legext", name:"Leg extension", sets:3, reps:"12", rest:75},
+    {id:"mollets", name:"Mollets", sets:3, reps:"15", rest:60}
   ]},
-  {id:"mar", day:"Mardi", title:"Dos / biceps / tractions", dur:"70–85 min", ex:[
+  {id:"mar", day:"Mardi", title:"Haut du corps A : tractions et poussée", dur:"≤ 90 min", ex:[
+    {id:"echauf", name:"Échauffement vélo / tapis", sets:1, reps:"5–8 min", rest:0, u:["vitesse/niv.","min"], ref:"Allure facile à modérée : tu dois pouvoir parler"},
     {id:"tractions", name:"Tractions strictes", sets:3, reps:"4–5", rest:180, u:["lest kg","reps"]},
-    {id:"tirvert", name:"Tirage vertical", sets:3, reps:"8–12", rest:120},
+    {id:"chest", name:"Chest press", sets:3, reps:"8–12", rest:120},
     {id:"lowrow", name:"Low row", sets:3, reps:"10–12", rest:90},
-    {id:"tirhoriz", name:"Tirage horizontal", sets:2, reps:"10–12", rest:90},
-    {id:"biceps", name:"Biceps", sets:3, reps:"10–12", rest:75},
-    {id:"facepull", name:"Face pull", sets:2, reps:"12–15", rest:60}
+    {id:"tirvert", name:"Tirage vertical", sets:2, reps:"10–12", rest:90},
+    {id:"elevlat", name:"Élévations latérales", sets:2, reps:"12–15", rest:60},
+    {id:"biceps", name:"Biceps", sets:2, reps:"10–12", rest:75},
+    {id:"triceps", name:"Triceps", sets:2, reps:"10–12", rest:75}
   ]},
-  {id:"mer", day:"Mercredi", title:"Récupération", rest:true, text:"Repos, marche ou mobilité facultative."},
-  {id:"jeu", day:"Jeudi", title:"Fessiers / ischio-jambiers", dur:"75–85 min", ex:[
-    {id:"rdl", name:"RDL (haltères)", sets:3, reps:"8–10", rest:150, u:["kg/main","reps"]},
-    {id:"hipthrust", name:"Hip thrust", sets:3, reps:"8–12", rest:150, u:["kg/côté","reps"]},
+  {id:"mer", day:"Mercredi", title:"Récupération", rest:true, text:"Repos / mobilité douce facultative."},
+  {id:"jeu", day:"Jeudi", title:"Fessiers et ischios : force et stabilité", dur:"≤ 90 min", ex:[
+    {id:"echauf", name:"Échauffement vélo / tapis", sets:1, reps:"5–8 min", rest:0, u:["vitesse/niv.","min"], ref:"Allure facile à modérée : tu dois pouvoir parler"},
+    {id:"rdl", name:"RDL (haltères)", sets:3, reps:"8–10", rest:150, u:["kg/main","reps"], ref:"Technique stricte, 1 à 3 reps en réserve"},
+    {id:"hipthrust", name:"Hip thrust", sets:3, reps:"8–12", rest:150, u:["kg/côté","reps"], ref:"Technique stricte, 1 à 3 reps en réserve"},
     {id:"bulgare", name:"Bulgarian split squat", sets:3, reps:"10 / jambe", rest:90},
-    {id:"legcurl", name:"Leg curl", sets:3, reps:"10–12", rest:75},
-    {id:"abduction", name:"Hip abduction", sets:3, reps:"12–15", rest:60}
+    {id:"legcurl", name:"Leg curl", sets:3, reps:"12", rest:75},
+    {id:"abduction", name:"Hip abduction", sets:3, reps:"15", rest:60},
+    {id:"pallof", name:"Pallof press", sets:2, reps:"12 / côté", rest:60, ref:"Poulie à hauteur de poitrine, de côté : tendre les bras sans tourner"}
   ]},
-  {id:"ven", day:"Vendredi", title:"Haut du corps complet", dur:"70–80 min", ex:[
-    {id:"chest", name:"Chest press", sets:3, reps:"10–12", rest:90},
-    {id:"epaules", name:"Développé épaules", sets:3, reps:"8–10", rest:120},
-    {id:"elevlat", name:"Élévations latérales", sets:3, reps:"12–15", rest:60},
+  {id:"ven", day:"Vendredi", title:"Haut du corps B : force et équilibre", dur:"≤ 90 min", ex:[
+    {id:"echauf", name:"Échauffement vélo / tapis", sets:1, reps:"5–8 min", rest:0, u:["vitesse/niv.","min"], ref:"Allure facile à modérée : tu dois pouvoir parler"},
+    {id:"handstand", name:"Handstand technique", sets:3, reps:"8 min", rest:60, u:["tenue s","essais"], ref:"Essais propres ; arrêter avant la fatigue des épaules ou des poignets"},
+    {id:"incline", name:"Développé incliné haltères", sets:3, reps:"10", rest:120, u:["kg/main","reps"]},
     {id:"tirhoriz", name:"Tirage horizontal", sets:3, reps:"10–12", rest:90},
-    {id:"triceps", name:"Triceps", sets:3, reps:"10–12", rest:75},
-    {id:"biceps", name:"Biceps", sets:2, reps:"10–12", rest:75}
+    {id:"epaules", name:"Shoulder press", sets:2, reps:"10", rest:120},
+    {id:"facepull", name:"Face pull", sets:2, reps:"15", rest:60},
+    {id:"biceps", name:"Biceps", sets:2, reps:"12", rest:75},
+    {id:"triceps", name:"Triceps", sets:2, reps:"12", rest:75}
   ]},
-  {id:"sam", day:"Samedi", title:"Cardio / abdos / handstand", dur:"65–80 min", ex:[
-    {id:"handstand", name:"Handstand + mobilité", sets:3, reps:"20 min au total", rest:60, u:["tenue s","essais"]},
-    {id:"tapis", name:"Tapis incliné", sets:1, reps:"25–30 min", rest:0, u:["km/h","min"]},
+  {id:"sam", day:"Samedi", title:"Cardio, handstand et abdominaux", dur:"≤ 90 min", ex:[
+    {id:"handstand", name:"Handstand technique", sets:3, reps:"10 min, léger", rest:60, u:["tenue s","essais"]},
+    {id:"tapis", name:"Tapis incliné", sets:1, reps:"25–30 min", rest:0, u:["km/h","min"], ref:"Départ vers 4,5 km/h et 12 % si confortable ; intensité modérée"},
     {id:"crunch", name:"Crunch lesté", sets:3, reps:"15", rest:60},
-    {id:"obliques", name:"Obliques", sets:3, reps:"15–20", rest:60},
+    {id:"obliques", name:"Obliques", sets:3, reps:"15", rest:60, ref:"Avec 5 kg"},
     {id:"releves", name:"Relevés de jambes", sets:3, reps:"12", rest:60, u:["kg","reps"]},
+    {id:"gainlat", name:"Gainage latéral", sets:2, reps:"30–45 s / côté", rest:45, u:["kg","sec"]},
     {id:"gainage", name:"Gainage", sets:2, reps:"45–60 s", rest:60, u:["kg","sec"]}
   ]},
-  {id:"dim", day:"Dimanche", title:"Récupération", rest:true, text:"Repos complet ou activité douce."}
+  {id:"dim", day:"Dimanche", title:"Récupération", rest:true, text:"Repos complet."}
 ];
 const GOALS = {pullups:{target:10}, handstand:{target:20}};
 const KEY = "athletic_pink_v2";
@@ -247,13 +255,21 @@ function blank(){ return {v:3, program:clone(DEFAULT_DAYS), sessions:[], drafts:
 function migrate(){
   const b = blank();
   ["foods","favMeals","log","goals","body","records","drafts","sessions","prefs"].forEach(k => { if(S[k] == null) S[k] = b[k]; });
-  // retour au programme d'origine (annule la version 4.0 du 8 déc.), en gardant les repères par exercice
-  if(S.prog5v2 && !S.progOrig){
-    const keep = {}; (S.program || []).forEach(d => (d.ex || []).forEach(e => { if(e.ref && /^(Repère|Record|Habituel)/.test(e.ref)) keep[e.id] = e.ref; }));
+  // ATHLETIC 2.0 (8 déc.) : nouveau programme, repères conservés ; brouillons anciens figés
+  if(!S.prog20){
+    const old = S.program || [], keep = {}, defs = {};
+    old.forEach(d => (d.ex || []).forEach(e => { if(e.ref && /^(Repère|Record|Habituel)/.test(e.ref)) keep[e.id] = e.ref; defs[e.id] = defs[e.id] || {sets:e.sets, reps:e.reps, rest:e.rest, u:e.u, ref:e.ref}; }));
+    Object.entries(S.drafts || {}).forEach(([k, dr]) => {
+      if(dr.frozen) return;
+      if(!dr.ex.some(e => e.sets.some(x => x.a || x.b))){ delete S.drafts[k]; return; }   // brouillon vide : supprimé
+      const dd = old.find(d => d.id === k) || {};
+      dr.frozen = true; dr.day = dd.day || ""; dr.title = "Séance commencée le " + new Date(dr.start).toLocaleDateString("fr-FR", {day:"numeric", month:"long"});
+      dr.ex.forEach(e => { if(!e.def) e.def = defs[e.id] || {sets:e.sets.length, reps:"", rest:90}; });
+    });
     S.program = clone(DEFAULT_DAYS);
-    S.program.forEach(d => (d.ex || []).forEach(e => { if(keep[e.id]) e.ref = keep[e.id]; }));
+    S.program.forEach(d => (d.ex || []).forEach(e => { if(keep[e.id] && !e.ref) e.ref = keep[e.id]; else if(keep[e.id]) e.ref = keep[e.id] + " · " + e.ref; }));
+    S.prog20 = true;
   }
-  S.progOrig = true;
   S.v = 3;
 }
 let S;
@@ -333,7 +349,7 @@ function renderHome(app){
       <h2 style="margin:10px 0 4px">${esc(today.title)}</h2>
       ${today.rest ? `<p class="sub">${esc(today.text || "Repos")}</p>` :
         `<p class="sub">${today.ex.length} exercices · ${esc(today.dur || "")}</p>
-         <button class="btn block" style="margin-top:12px" id="startToday">${draft ? "Reprendre la séance en cours" : "Commencer la séance"}</button>`}
+         <button class="btn block" style="margin-top:12px" id="startToday">${draft ? "Reprendre : " + esc(draft.title || "séance en cours") : "Commencer la séance"}</button>`}
     </div>
 
     ${habitsCard(dkey())}
@@ -409,8 +425,9 @@ let tick = null;
 function openSession(dayId){
   const d = getDay(dayId);
   if(!S.drafts[dayId]){
-    S.drafts[dayId] = { start: new Date().toISOString(), note:"", ex: d.ex.map(e => ({id:e.id, name:e.name, done:false, sets:Array.from({length:e.sets}, () => ({a:"", b:"", ok:false}))})) };
-  } else {
+    S.drafts[dayId] = { start: new Date().toISOString(), note:"", frozen:true, day:d.day, title:d.title,
+      ex: d.ex.map(e => ({id:e.id, name:e.name, done:false, def:{sets:e.sets, reps:e.reps, rest:e.rest, u:e.u, ref:e.ref}, sets:Array.from({length:e.sets}, () => ({a:"", b:"", ok:false}))})) };
+  } else if(!S.drafts[dayId].frozen){
     // synchroniser si le programme a changé depuis le brouillon
     const dr = S.drafts[dayId];
     d.ex.forEach(e => { if(!dr.ex.find(x => x.id === e.id) && !(dr.removed || []).includes(e.id)) dr.ex.push({id:e.id, name:e.name, done:false, sets:Array.from({length:e.sets}, () => ({a:"", b:"", ok:false}))}); });
@@ -421,11 +438,11 @@ function openSession(dayId){
 }
 function renderSession(app){
   const d = getDay(view.dayId), dr = S.drafts[view.dayId];
-  const exDef = id => d.ex.find(e => e.id === id) || (dr.ex.find(x => x.id === id) || {}).def || {sets:dr.ex.find(x => x.id === id).sets.length, reps:"", rest:90};
+  const exDef = id => (dr.ex.find(x => x.id === id) || {}).def || d.ex.find(e => e.id === id) || {sets:dr.ex.find(x => x.id === id).sets.length, reps:"", rest:90};
   const doneCount = dr.ex.filter(e => e.done).length;
   app.innerHTML = `
     <button class="back" id="back">‹ Retour</button>
-    <div class="row between"><div><span class="pill">${esc(d.day)}</span><h1 style="font-size:24px">${esc(d.title)}</h1></div></div>
+    <div class="row between"><div><span class="pill">${esc(dr.day || d.day)}</span><h1 style="font-size:24px">${esc(dr.title || d.title)}</h1></div></div>
     <p class="sub"><span class="elapsed" id="elapsed"></span> · ${doneCount}/${dr.ex.length} exercices terminés</p>
     <div style="height:12px"></div>
     ${dr.ex.map((e, i) => {
@@ -611,8 +628,8 @@ function finishSession(){
   const d = getDay(view.dayId), dr = S.drafts[view.dayId];
   const filled = dr.ex.some(e => e.sets.some(s => s.a || s.b)) || dr.ex.some(e => e.done);
   if(!filled && !confirm("Aucune valeur saisie. Valider quand même ?")) return;
-  const sess = {id:uid(), dayId:d.id, day:d.day, title:d.title, date:new Date().toISOString(), start:dr.start, note:dr.note.trim(),
-    ex: dr.ex.map(e => ({id:e.id, name:e.name, done:e.done, u:units(d.ex.find(x => x.id === e.id) || e.def || {}), sets:e.sets.filter(s => s.a !== "" || s.b !== "").map(s => ({a:s.a, b:s.b}))}))};
+  const sess = {id:uid(), dayId:d.id, day:dr.day || d.day, title:dr.title || d.title, date:new Date().toISOString(), start:dr.start, note:dr.note.trim(),
+    ex: dr.ex.map(e => ({id:e.id, name:e.name, done:e.done, u:units(e.def || d.ex.find(x => x.id === e.id) || {}), sets:e.sets.filter(s => s.a !== "" || s.b !== "").map(s => ({a:s.a, b:s.b}))}))};
   // records automatiques
   const msgs = [];
   const pull = sess.ex.find(e => e.id === "tractions");
@@ -1115,7 +1132,7 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance ATHLETIC depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 4.1</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 4.2</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   app.querySelectorAll("[data-pref]").forEach(c => c.onchange = () => { S.prefs = {...P(), [c.dataset.pref]: c.checked}; save(); });

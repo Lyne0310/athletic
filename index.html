@@ -191,8 +191,8 @@ const DEFAULT_DAYS = [   // ATHLETIC 2.0 (validé le 8 déc. 2026)
   ]},
   {id:"mar", day:"Mardi", title:"Fessiers A : force et stabilité", dur:"≤ 90 min", ex:[
     {id:"echauf", name:"Échauffement vélo / tapis", sets:1, reps:"5–8 min", rest:0, u:["vitesse/niv.","min"], ref:"Allure facile à modérée : tu dois pouvoir parler"},
-    {id:"rdl", name:"RDL (haltères)", sets:3, reps:"8–10", rest:150, u:["kg/main","reps"], ref:"Technique stricte, 1 à 3 reps en réserve"},
     {id:"hipthrust", name:"Hip thrust", sets:3, reps:"8–12", rest:150, u:["kg/côté","reps"], ref:"Technique stricte, 1 à 3 reps en réserve"},
+    {id:"rdl", name:"RDL (haltères)", sets:3, reps:"8–10", rest:150, u:["kg/main","reps"], ref:"Technique stricte, 1 à 3 reps en réserve"},
     {id:"bulgare", name:"Bulgarian split squat", sets:3, reps:"10 / jambe", rest:90},
     {id:"kickback", name:"Kickback machine", sets:3, reps:"12 / jambe", rest:60},
     {id:"abduction", name:"Hip abduction", sets:3, reps:"15", rest:60}
@@ -267,7 +267,7 @@ function migrate(){
     S.program = clone(DEFAULT_DAYS);
     S.program.forEach(d => (d.ex || []).forEach(e => { if(keep[e.id] && !e.ref) e.ref = keep[e.id]; else if(keep[e.id]) e.ref = keep[e.id] + " · " + e.ref; }));
     S.prog20 = true;
-    S.prog20b = S.prog20c = S.prog20d = S.prog20e = true;   // le programme par défaut contient déjà ces changements
+    S.prog20b = S.prog20c = S.prog20d = S.prog20e = S.prog20f = true;   // le programme par défaut contient déjà ces changements
   }
   // 8 déc. : vendredi haut du corps B → fessiers B (validé)
   if(!S.prog20b){
@@ -302,6 +302,12 @@ function migrate(){
       if(pal && sa && sa.ex && !sa.ex.some(e => e.id === "pallof")){ const r = sa.ex.findIndex(e => e.id === "releves"); sa.ex.splice(r >= 0 ? r : sa.ex.length, 0, pal); }
     }
     S.prog20e = true;
+  }
+  // 8 déc. : mardi, hip thrust en premier (après l'échauffement) (validé)
+  if(!S.prog20f){
+    const ma = S.program.find(d => d.id === "mar");
+    if(ma && ma.ex){ const i = ma.ex.findIndex(e => e.id === "hipthrust"); if(i >= 0){ const ht = ma.ex.splice(i, 1)[0], w = ma.ex[0] && ma.ex[0].id === "echauf" ? 1 : 0; ma.ex.splice(w, 0, ht); } }
+    S.prog20f = true;
   }
   S.v = 3;
 }
@@ -1141,7 +1147,7 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance ATHLETIC depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 4.8</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 4.9</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   app.querySelectorAll("[data-pref]").forEach(c => c.onchange = () => { S.prefs = {...P(), [c.dataset.pref]: c.checked}; save(); });

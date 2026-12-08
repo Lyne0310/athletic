@@ -1143,7 +1143,7 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance ATHLETIC depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 4.4</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 4.5</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   app.querySelectorAll("[data-pref]").forEach(c => c.onchange = () => { S.prefs = {...P(), [c.dataset.pref]: c.checked}; save(); });
@@ -1269,7 +1269,13 @@ function editEx(dayId, i){
 
 /* ================= Démarrage ================= */
 load(); render(); loadPhotos().then(() => { if(PHOTOS.size) rerender(); });
-if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){
+  // vérifie s'il existe une nouvelle version à chaque ouverture / retour dans l'appli
+  navigator.serviceWorker.register("sw.js", {updateViaCache:"none"}).then(reg => {
+    reg.update().catch(() => {});
+    document.addEventListener("visibilitychange", () => { if(!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+}
 document.addEventListener("visibilitychange", () => { if(document.hidden) save(); });
 window.addEventListener("pagehide", save);
 </script>

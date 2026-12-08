@@ -852,7 +852,8 @@ function renderFood(app){
     ${MEALS.map(([m, name]) => { const items = L.items.filter(i => i.meal === m), mt = items.reduce((s, i) => s + i.kcal, 0), mp = items.reduce((s, i) => s + i.p, 0);
       return `<div class="card">
         <div class="row between"><h3>${name}</h3><span class="small muted">${Math.round(mt)} kcal · ${fmtNum(mp)} g prot.</span></div>
-        ${items.map(i => `<div class="meal-item"><span class="grow"><b>${esc(i.name)}</b><br><span class="small muted">${fmtNum(i.g)} g · ${Math.round(i.kcal)} kcal · P ${fmtNum(i.p)} · G ${fmtNum(i.c)} · L ${fmtNum(i.f)}</span></span><button class="x" data-rmi="${i.id}" aria-label="Retirer">✕</button></div>`).join("")}
+        ${items.map(i => `<div class="meal-item"><span class="grow"><b>${esc(i.name)}</b><br><span class="small muted">${i.g ? fmtNum(i.g) + " g · " : ""}${Math.round(i.kcal)} kcal · P ${fmtNum(i.p)} · G ${fmtNum(i.c)} · L ${fmtNum(i.f)}</span></span><button class="x" data-rmi="${i.id}" aria-label="Retirer">✕</button></div>`).join("")}
+        ${quickRow(k, m, items)}
         <div class="row" style="margin-top:10px;gap:8px"><button class="btn sm" data-add="${m}">+ Ajouter</button>${items.length ? `<button class="btn sm light" data-fav="${m}">☆ Enregistrer ce repas</button>` : ""}</div>
       </div>`; }).join("")}
     <p class="small muted" style="text-align:center">Les valeurs des aliments sont des moyennes : tu peux les modifier dans « Mes aliments » (Réglages).</p>`;
@@ -861,6 +862,8 @@ function renderFood(app){
   const sg = $("#setGoals"); if(sg) sg.onclick = goalsSheet;
   bindHabits(k);
   app.querySelectorAll("[data-add]").forEach(b => b.onclick = () => addFoodSheet(b.dataset.add));
+  app.querySelectorAll("[data-recent]").forEach(b => b.onclick = () => { const [m, idx] = b.dataset.recent.split("|"), it = recentFor(k, m)[+idx]; dayLog(k).items.push({...it, id:uid(), meal:m}); save(); toast(it.name + " ajouté ✓"); rerender(); });
+  app.querySelectorAll("[data-yday]").forEach(b => b.onclick = () => { const m = b.dataset.yday, L2 = dayLog(k); S.log[shiftDate(k, -1)].items.filter(i => i.meal === m).forEach(i => L2.items.push({...i, id:uid()})); save(); toast("Repas d'hier copié ✓"); rerender(); });
   app.querySelectorAll("[data-rmi]").forEach(b => b.onclick = () => { const L2 = dayLog(k); L2.items = L2.items.filter(i => i.id !== b.dataset.rmi); save(); rerender(); });
   app.querySelectorAll("[data-fav]").forEach(b => b.onclick = () => {
     const name = prompt("Nom de ce repas favori :", MEALS.find(x => x[0] === b.dataset.fav)[1] + " habituel"); if(!name) return;
@@ -868,10 +871,42 @@ function renderFood(app){
     save(); toast("Repas favori enregistré ⭐");
   });
 }
+/* Raccourcis : aliments récents de ce repas (14 derniers jours) et copie du repas d'hier */
+function recentFor(k, m){
+  const seen = new Set(), out = [], today = new Set(((S.log[k] || {}).items || []).filter(i => i.meal === m).map(i => i.name));
+  for(let n = 0; n <= 14 && out.length < 6; n++){
+    const L = S.log[shiftDate(k, -n)]; if(!L) continue;
+    L.items.filter(i => i.meal === m).slice().reverse().forEach(i => { if(!seen.has(i.name) && !today.has(i.name) && out.length < 6){ seen.add(i.name); out.push(i); } });
+  }
+  return out;
+}
+function quickRow(k, m, items){
+  const y = S.log[shiftDate(k, -1)], yItems = y ? y.items.filter(i => i.meal === m) : [];
+  const rec = recentFor(k, m);
+  let h = "";
+  if(!items.length && yItems.length) h += `<button class="btn sm ghost block" style="margin-top:10px" data-yday="${m}">↺ Comme hier · ${yItems.length} aliment(s), ${Math.round(yItems.reduce((a, i) => a + i.kcal, 0))} kcal</button>`;
+  if(rec.length) h += `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:10px">${rec.map((i, n) => `<button class="pill" style="border:0;padding:7px 11px;font-size:13px" data-recent="${m}|${n}">+ ${esc(i.name)}${i.g ? " " + fmtNum(i.g) + " g" : ""}</button>`).join("")}</div>`;
+  return h;
+}
+/* Ajout rapide : juste les calories et macros, sans aliment enregistré */
+function quickAddSheet(meal){
+  openModal(`<button class="back" id="qaBack">‹ Retour</button><h2 style="margin:4px 0">Ajout rapide</h2>
+    <p class="sub small">Pour un plat au restaurant, chez quelqu'un, ou quand tu connais déjà les valeurs. Seules les calories sont obligatoires.</p>
+    <label class="f">Nom (facultatif)</label><input id="qaN" placeholder="ex. Poké bowl">
+    <div class="grid2"><div><label class="f">Calories (kcal)</label><input id="qaK" inputmode="decimal"></div><div><label class="f">Protéines (g)</label><input id="qaP" inputmode="decimal"></div></div>
+    <div class="grid2"><div><label class="f">Glucides (g)</label><input id="qaC" inputmode="decimal"></div><div><label class="f">Lipides (g)</label><input id="qaF" inputmode="decimal"></div></div>
+    <button class="btn block" style="margin-top:16px" id="qaOk">Ajouter</button>`);
+  $("#qaBack").onclick = () => addFoodSheet(meal);
+  $("#qaOk").onclick = () => {
+    const kcal = num($("#qaK").value); if(kcal == null){ toast("Indique au moins les calories"); return; }
+    dayLog(foodDate).items.push({id:uid(), meal, name:$("#qaN").value.trim() || "Ajout rapide", g:null, kcal, p:num($("#qaP").value) || 0, c:num($("#qaC").value) || 0, f:num($("#qaF").value) || 0});
+    save(); closeModal(); toast("Ajouté ✓"); rerender();
+  };
+}
 function addItem(meal, food, g){
   const q = g / 100, L = dayLog(foodDate);
   L.items.push({id:uid(), meal, name:food.name, g, kcal:food.kcal * q, p:food.p * q, c:food.c * q, f:food.f * q});
-  const ff = S.foods.find(x => x.id === food.id); if(ff) ff.used = Date.now();
+  const ff = S.foods.find(x => x.id === food.id); if(ff){ ff.used = Date.now(); ff.lastG = g; }
   save();
 }
 function addFoodSheet(meal, term = ""){
@@ -879,7 +914,7 @@ function addFoodSheet(meal, term = ""){
   openModal(`<div class="row between"><h2 style="margin:0">${mealName}</h2><button class="icon-btn" id="mClose">Fermer</button></div>
     <input id="fSearch" placeholder="Rechercher un aliment…" value="${esc(term)}" style="margin-top:12px" autocomplete="off">
     <div class="grid2" style="margin-top:10px"><button class="btn ghost" id="fScan">📷 Scanner</button><button class="btn ghost" id="fNew">+ Nouvel aliment</button></div>
-    <button class="btn light block" style="margin-top:8px" id="fOnline">🔎 Chercher en ligne (Open Food Facts)</button>
+    <div class="grid2" style="margin-top:8px"><button class="btn light" id="fOnline">🔎 En ligne</button><button class="btn light" id="fQuick">⚡ Ajout rapide</button></div>
     ${S.favMeals.length ? `<h3 style="margin:16px 0 4px">Repas favoris</h3>${S.favMeals.map(fm => `<div class="food-pick" data-fm="${fm.id}"><span><b>⭐ ${esc(fm.name)}</b><br><span class="small muted">${fm.items.length} aliment(s) · ${Math.round(fm.items.reduce((s, i) => s + i.kcal, 0))} kcal · ${fmtNum(fm.items.reduce((s, i) => s + i.p, 0))} g prot.</span></span><span class="icon-btn" data-fmdel="${fm.id}">✕</span></div>`).join("")}` : ""}
     <h3 style="margin:16px 0 4px">Mes aliments</h3><div id="fList"></div>`);
   const draw = () => {
@@ -893,6 +928,7 @@ function addFoodSheet(meal, term = ""){
   $("#mClose").onclick = closeModal;
   $("#fNew").onclick = () => foodForm({name:$("#fSearch").value.trim()}, meal);
   $("#fScan").onclick = () => scanSheet(meal);
+  $("#fQuick").onclick = () => quickAddSheet(meal);
   $("#fOnline").onclick = () => onlineSearch(meal, $("#fSearch").value.trim());
   document.querySelectorAll("[data-fm]").forEach(el => el.onclick = ev => {
     if(ev.target.dataset.fmdel){ if(confirm("Supprimer ce repas favori ?")){ S.favMeals = S.favMeals.filter(x => x.id !== ev.target.dataset.fmdel); save(); addFoodSheet(meal); } return; }
@@ -901,7 +937,7 @@ function addFoodSheet(meal, term = ""){
   });
 }
 function qtySheet(meal, food){
-  const g0 = food.g || 100;
+  const g0 = food.lastG || food.g || 100;
   openModal(`<button class="back" id="qBack">‹ Retour</button><h2 style="margin:4px 0">${esc(food.name)}</h2>
     <p class="sub small">Pour 100 g : ${food.kcal} kcal · P ${food.p} g · G ${food.c} g · L ${food.f} g</p>
     <label class="f">Quantité (g ou ml)</label><input id="qG" inputmode="decimal" value="${g0}">
@@ -1042,7 +1078,7 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance ATHLETIC depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 3.7</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 3.8</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   app.querySelectorAll("[data-pref]").forEach(c => c.onchange = () => { S.prefs = {...P(), [c.dataset.pref]: c.checked}; save(); });

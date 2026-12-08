@@ -209,15 +209,13 @@ const DEFAULT_DAYS = [   // ATHLETIC 2.0 (validé le 8 déc. 2026)
     {id:"abduction", name:"Hip abduction", sets:3, reps:"15", rest:60},
     {id:"pallof", name:"Pallof press", sets:2, reps:"12 / côté", rest:60, ref:"Poulie à hauteur de poitrine, de côté : tendre les bras sans tourner"}
   ]},
-  {id:"ven", day:"Vendredi", title:"Haut du corps B : force et équilibre", dur:"≤ 90 min", ex:[
+  {id:"ven", day:"Vendredi", title:"Fessiers B (machines)", dur:"≤ 90 min", ex:[
     {id:"echauf", name:"Échauffement vélo / tapis", sets:1, reps:"5–8 min", rest:0, u:["vitesse/niv.","min"], ref:"Allure facile à modérée : tu dois pouvoir parler"},
-    {id:"handstand", name:"Handstand technique", sets:3, reps:"8 min", rest:60, u:["tenue s","essais"], ref:"Essais propres ; arrêter avant la fatigue des épaules ou des poignets"},
-    {id:"incline", name:"Développé incliné haltères", sets:3, reps:"10", rest:120, u:["kg/main","reps"]},
-    {id:"tirhoriz", name:"Tirage horizontal", sets:3, reps:"10–12", rest:90},
-    {id:"epaules", name:"Shoulder press", sets:2, reps:"10", rest:120},
-    {id:"facepull", name:"Face pull", sets:2, reps:"15", rest:60},
-    {id:"biceps", name:"Biceps", sets:2, reps:"12", rest:75},
-    {id:"triceps", name:"Triceps", sets:2, reps:"12", rest:75}
+    {id:"hipthrust", name:"Hip thrust", sets:3, reps:"12–15", rest:90, u:["kg/côté","reps"], ref:"Plus léger que jeudi, contraction en haut"},
+    {id:"pressehaut", name:"Presse pieds hauts", sets:3, reps:"10–12", rest:120, u:["kg/côté","reps"]},
+    {id:"kickback", name:"Kickback machine", sets:3, reps:"12 / jambe", rest:60},
+    {id:"abduction", name:"Hip abduction", sets:3, reps:"15–20", rest:60},
+    {id:"adduction", name:"Hip adduction", sets:2, reps:"12–15", rest:60}
   ]},
   {id:"sam", day:"Samedi", title:"Cardio, handstand et abdominaux", dur:"≤ 90 min", ex:[
     {id:"handstand", name:"Handstand technique", sets:3, reps:"10 min, léger", rest:60, u:["tenue s","essais"]},
@@ -269,6 +267,12 @@ function migrate(){
     S.program = clone(DEFAULT_DAYS);
     S.program.forEach(d => (d.ex || []).forEach(e => { if(keep[e.id] && !e.ref) e.ref = keep[e.id]; else if(keep[e.id]) e.ref = keep[e.id] + " · " + e.ref; }));
     S.prog20 = true;
+  }
+  // 8 déc. : vendredi haut du corps B → fessiers B (validé)
+  if(!S.prog20b){
+    const i = S.program.findIndex(d => d.id === "ven"), nv = clone(DEFAULT_DAYS.find(d => d.id === "ven"));
+    if(i >= 0) S.program[i] = nv; else S.program.push(nv);
+    S.prog20b = true;
   }
   S.v = 3;
 }
@@ -1132,7 +1136,7 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance ATHLETIC depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 4.2</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 4.3</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   app.querySelectorAll("[data-pref]").forEach(c => c.onchange = () => { S.prefs = {...P(), [c.dataset.pref]: c.checked}; save(); });

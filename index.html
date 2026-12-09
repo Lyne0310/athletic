@@ -341,7 +341,8 @@ function lastWeight(){ const b = S.body.filter(x => x.weight).sort((a,b) => b.da
 function dayIndexToday(){ return (new Date().getDay() + 6) % 7; } // 0 = lundi
 function weekStart(d = new Date()){ const x = new Date(d); x.setHours(0,0,0,0); x.setDate(x.getDate() - ((x.getDay()+6)%7)); return x; }
 function toast(msg){ const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2200); }
-const getDay = id => S.program.find(d => d.id === id);
+const FREE_DAY = {id:"libre", day:"Libre", title:"Séance libre", ex:[]};
+const getDay = id => id === "libre" ? FREE_DAY : S.program.find(d => d.id === id);
 
 function lastFor(dayId, exId, exName){
   // dernière séance contenant cet exercice (même jour en priorité, sinon même nom)
@@ -386,10 +387,13 @@ function renderHome(app){
     <div class="card day ${today.rest ? "restday" : "today"}" style="margin-top:16px" id="todayCard">
       <div class="row between"><span class="pill">Aujourd'hui · ${esc(today.day)}</span>${doneIdx.has(ti) ? '<span class="pill ok">Validée ✓</span>' : ""}</div>
       <h2 style="margin:10px 0 4px">${esc(today.title)}</h2>
-      ${today.rest ? `<p class="sub">${esc(today.text || "Repos")}</p>` :
+      ${today.rest ? `<p class="sub">${esc(today.text || "Repos")}</p>${S.drafts.libre ? "" : '<button class="btn ghost block" style="margin-top:12px" data-free>+ Séance libre</button>'}` :
         `<p class="sub">${today.ex.length} exercices · ${esc(today.dur || "")}</p>
          <button class="btn block" style="margin-top:12px" id="startToday">${draft ? "Reprendre : " + esc(draft.title || "séance en cours") : "Commencer la séance"}</button>`}
     </div>
+
+    ${S.drafts.libre ? `<div class="card" style="border:2px solid var(--pink)"><div class="row between"><span class="pill">Séance libre en cours</span><span class="small muted">${fmtDate(S.drafts.libre.date + "T12:00:00", {day:"numeric", month:"short"})}</span></div>
+      <h3 style="margin-top:8px">${esc(S.drafts.libre.title)}</h3><button class="btn block" style="margin-top:10px" id="resumeFree">Reprendre</button></div>` : ""}
 
     ${habitsCard(dkey())}
 
@@ -419,6 +423,8 @@ function renderHome(app){
       <p class="small muted" style="margin:6px 0 0">Échauffement 5–8 min · repos 2–3 min sur les exercices lourds, 60–90 s en isolation · garde 1 à 3 reps en réserve · augmente la charge quand toutes les reps sont propres · fais le point toutes les 4 semaines.</p>
     </div>`;
   const st = $("#startToday"); if(st) st.onclick = () => openSession(today.id);
+  app.querySelectorAll("[data-free]").forEach(b => b.onclick = freeSheet);
+  const rf = $("#resumeFree"); if(rf) rf.onclick = () => openSession("libre");
   bindHabits(dkey());
   const gf = $("#goFood"); if(gf) gf.onclick = () => go("food");
 }
@@ -447,7 +453,8 @@ function rerender(){ const y = window.scrollY; render(); window.scrollTo(0, y); 
 /* ================= Programme ================= */
 function renderProgram(app){
   const ti = dayIndexToday();
-  app.innerHTML = `<div class="brand">ATHLETIC</div><h1>Programme</h1><p class="sub">5 séances · 2 jours de récupération</p><div style="height:14px"></div>` +
+  app.innerHTML = `<div class="brand">ATHLETIC</div><h1>Programme</h1><p class="sub">5 séances · 2 jours de récupération</p>
+    <button class="btn ${S.drafts.libre ? "" : "ghost"} block" style="margin:14px 0" ${S.drafts.libre ? 'id="resumeFree"' : "data-free"}>${S.drafts.libre ? "Reprendre : " + esc(S.drafts.libre.title) : "+ Séance libre"}</button>` +
     S.program.map((d, i) => d.rest ? `
       <div class="card day restday"><div class="row between"><div><span class="pill grey">${esc(d.day)}</span><h3 style="margin-top:8px">${esc(d.title)}</h3><p class="sub small">${esc(d.text || "")}</p></div></div></div>` : `
       <div class="card day ${i === ti ? "today" : ""}" data-day="${d.id}">
@@ -457,6 +464,8 @@ function renderProgram(app){
         <button class="btn ${S.drafts[d.id] ? "" : "ghost"} block" style="margin-top:10px">${S.drafts[d.id] ? "Reprendre le brouillon" : "Ouvrir la séance"}</button>
       </div>`).join("");
   app.querySelectorAll("[data-day]").forEach(c => c.onclick = () => openSession(c.dataset.day));
+  app.querySelectorAll("[data-free]").forEach(b => b.onclick = freeSheet);
+  const rf = $("#resumeFree"); if(rf) rf.onclick = () => openSession("libre");
 }
 
 /* ================= Séance ================= */
@@ -507,6 +516,7 @@ function renderSession(app){
         </div>
         <div class="row" style="margin-top:10px;gap:8px"><button class="btn sm ghost" data-act="addset">+ Série</button>${e.sets.length > 1 ? '<button class="btn sm light" data-act="delset">− Série</button>' : ""}<span class="grow"></span><button class="btn sm light" data-act="rmex" aria-label="Retirer de cette séance">Retirer</button></div>
       </div>`;}).join("")}
+    ${dr.ex.length ? "" : `<p class="empty">Ajoute les exercices que tu as faits avec le bouton ci-dessous.</p>`}
     <button class="btn ghost block" id="addEx" style="margin-bottom:12px">+ Ajouter un exercice</button>
     <div class="card">
       <label class="small muted" for="note">Notes : énergie, difficulté, sensations, records…</label>
@@ -518,7 +528,9 @@ function renderSession(app){
     </div>
     <button class="btn danger block" style="margin-top:10px" id="discard">Abandonner ce brouillon</button>`;
 
-  const upd = () => { const t = Math.floor((Date.now() - new Date(dr.start)) / 60000); const el = $("#elapsed"); if(el) el.textContent = `Démarrée il y a ${t < 60 ? t + " min" : Math.floor(t/60) + " h " + String(t%60).padStart(2,"0")}`; };
+  const upd = () => { const el = $("#elapsed"); if(!el) return;
+    if(dr.date && dr.date !== dkey()){ el.textContent = "Séance du " + fmtDate(dr.date + "T12:00:00", {weekday:"long", day:"numeric", month:"long"}); return; }
+    const t = Math.floor((Date.now() - new Date(dr.start)) / 60000); el.textContent = `Démarrée il y a ${t < 60 ? t + " min" : Math.floor(t/60) + " h " + String(t%60).padStart(2,"0")}`; };
   upd(); clearInterval(tick); tick = setInterval(() => { if(view && view.type === "session") upd(); else clearInterval(tick); }, 30000);
 
   $("#back").onclick = () => { save(); view = null; keepAwake(false); render(); };
@@ -563,6 +575,30 @@ const EX_LIBRARY = [
   ["Abdos et gainage", [["Abdominaux à la machine",null,60],["Crunch poulie",null,60],["Russian twist",null,45],["Gainage latéral",KS,45],["Dead bug",["kg","reps"],45],["Roue abdominale",["kg","reps"],60]]],
   ["Cardio", [["Vélo",["puissance","min"],0],["Rameur",["niveau","min"],0],["Elliptique",["niveau","min"],0],["Corde à sauter",["tours","min"],0],["Stairmaster",["niveau","min"],0]]]
 ];
+/* Séance libre : jour de repos, séance en plus ou séance oubliée (date choisie) */
+function freeSheet(){
+  const days = S.program.filter(d => !d.rest && d.ex && d.ex.length);
+  openModal(`<div class="row between"><h2 style="margin:0">Séance libre</h2><button class="icon-btn" id="mClose">Fermer</button></div>
+    <label class="f">Nom de la séance</label><input id="frName" placeholder="Séance libre">
+    <label class="f">Date</label><input type="date" id="frDate" value="${dkey()}" max="${dkey()}">
+    <h3 style="margin:18px 0 6px">Comment commencer ?</h3>
+    <button class="btn block" id="frEmpty">Séance vide : j'ajoute mes exercices</button>
+    <p class="small muted" style="margin:14px 2px 6px">Ou refaire une séance du programme :</p>
+    ${days.map(d => `<div class="food-pick" data-frday="${d.id}"><span><b>${esc(d.title)}</b><br><span class="small muted">${esc(d.day)} · ${d.ex.length} exercices</span></span><span class="pill">Choisir</span></div>`).join("")}`);
+  $("#mClose").onclick = closeModal;
+  const start = src => {
+    const date = $("#frDate").value || dkey();
+    if(date > dkey()){ toast("La date ne peut pas être dans le futur"); return; }
+    const wd = new Date(date + "T12:00:00").toLocaleDateString("fr-FR", {weekday:"long"});
+    const title = $("#frName").value.trim() || (src ? src.title : "Séance libre");
+    S.drafts.libre = {start:new Date().toISOString(), note:"", frozen:true, day:wd.charAt(0).toUpperCase() + wd.slice(1), title, date,
+      ex: src ? src.ex.map(e => ({id:e.id, name:e.name, done:false, def:{sets:e.sets, reps:e.reps, rest:e.rest, u:e.u, ref:e.ref}, sets:Array.from({length:e.sets}, () => ({a:"", b:"", ok:false}))})) : []};
+    save(); closeModal(); openSession("libre");
+    if(!src) setTimeout(() => addExToSession("libre"), 80);
+  };
+  $("#frEmpty").onclick = () => start(null);
+  document.querySelectorAll("[data-frday]").forEach(el => el.onclick = () => start(getDay(el.dataset.frday)));
+}
 /* Ajouter un exercice pendant une séance (catalogue = programme + historique, ou nouveau) */
 function exCatalog(){
   const m = new Map();
@@ -593,7 +629,7 @@ function axForm(dayId, e){
     <div class="grid2"><div><label class="f">Séries</label><input id="axSets" inputmode="numeric" value="${e.sets}"></div><div><label class="f">Répétitions</label><input id="axReps" value="${esc(e.reps)}"></div></div>
     <div class="grid2"><div><label class="f">Repos (secondes)</label><input id="axRest" inputmode="numeric" value="${e.rest || 0}"></div><div><label class="f">Champ 1 / champ 2</label>
       <select id="axU">${[["kg","reps"],["kg/côté","reps"],["kg/main","reps"],["lest kg","reps"],["kg","sec"],["km/h","min"]].map(o => `<option ${o.join("/") === u.join("/") ? "selected" : ""}>${o.join(" / ")}</option>`).join("")}${[["kg","reps"],["kg/côté","reps"],["kg/main","reps"],["lest kg","reps"],["kg","sec"],["km/h","min"]].some(o => o.join("/") === u.join("/")) ? "" : `<option selected>${esc(u.join(" / "))}</option>`}</select></div></div>
-    <label class="f" style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="axProg" style="width:22px;height:22px;accent-color:var(--pink)"> Ajouter aussi au programme du ${esc(d.day.toLowerCase())}</label>
+    ${dayId === "libre" ? "" : `<label class="f" style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="axProg" style="width:22px;height:22px;accent-color:var(--pink)"> Ajouter aussi au programme du ${esc(d.day.toLowerCase())}</label>`}
     <button class="btn block" style="margin-top:16px" id="axOk">Ajouter à la séance</button>`);
   $("#axBack").onclick = () => addExToSession(dayId);
   $("#axOk").onclick = () => {
@@ -604,7 +640,7 @@ function axForm(dayId, e){
     if(dr.ex.some(x => x.id === id)) id = id + "-" + uid().slice(-4);   // même exercice une 2e fois
     dr.ex.push({id, name, done:false, def:{...def, ref:e.ref}, sets:Array.from({length:def.sets}, () => ({a:"", b:"", ok:false}))});
     if(dr.removed) dr.removed = dr.removed.filter(x => x !== id);
-    if($("#axProg").checked && !d.ex.some(x => x.id === id)) d.ex.push({id, name, ...def});
+    if($("#axProg") && $("#axProg").checked && !d.ex.some(x => x.id === id)) d.ex.push({id, name, ...def});
     save(); closeModal(); toast(name + " ajouté ✓"); rerender(); setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 50);
   };
 }
@@ -667,8 +703,9 @@ function finishSession(){
   const d = getDay(view.dayId), dr = S.drafts[view.dayId];
   const filled = dr.ex.some(e => e.sets.some(s => s.a || s.b)) || dr.ex.some(e => e.done);
   if(!filled && !confirm("Aucune valeur saisie. Valider quand même ?")) return;
-  const sess = {id:uid(), dayId:d.id, day:dr.day || d.day, title:dr.title || d.title, date:new Date().toISOString(), start:dr.start, note:dr.note.trim(),
-    ex: dr.ex.map(e => ({id:e.id, name:e.name, done:e.done, u:units(e.def || d.ex.find(x => x.id === e.id) || {}), sets:e.sets.filter(s => s.a !== "" || s.b !== "").map(s => ({a:s.a, b:s.b}))}))};
+  const past = dr.date && dr.date !== dkey();
+  const sess = {id:uid(), dayId:d.id, day:dr.day || d.day, title:dr.title || d.title, date: past ? new Date(dr.date + "T18:00:00").toISOString() : new Date().toISOString(), start: past ? undefined : dr.start, note:dr.note.trim(),
+    ex: dr.ex.map(e => ({id:e.id, name:e.name, done:e.done || (view.dayId === "libre" && e.sets.some(x => x.a || x.b)), u:units(e.def || d.ex.find(x => x.id === e.id) || {}), sets:e.sets.filter(s => s.a !== "" || s.b !== "").map(s => ({a:s.a, b:s.b}))}))};
   // records automatiques
   const msgs = [];
   const pull = sess.ex.find(e => e.id === "tractions");
@@ -1147,7 +1184,7 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance ATHLETIC depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 4.9</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 5.0</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   app.querySelectorAll("[data-pref]").forEach(c => c.onchange = () => { S.prefs = {...P(), [c.dataset.pref]: c.checked}; save(); });

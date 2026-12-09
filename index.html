@@ -129,6 +129,7 @@ details summary::-webkit-details-marker{display:none}
 .bar.p>div{background:linear-gradient(90deg,#f59bbd,#d63b78)}
 .bar.c>div{background:linear-gradient(90deg,#ffd08a,#f0a43a)}
 .bar.f>div{background:linear-gradient(90deg,#b9b4f5,#7d74e0)}
+.bar.fi>div{background:linear-gradient(90deg,#a8dfb9,#3fa66a)}
 .bar.over>div{background:#e05555}
 .big{font-size:30px;font-weight:800;color:var(--pink-d)}
 .meal-item{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
@@ -236,6 +237,7 @@ const KEY = "athletic_pink_v2";
 const WEEK_TARGET = 5;
 
 /* Aliments de départ : valeurs moyennes pour 100 g (modifiables). g = portion habituelle en grammes */
+const FIBRES = {"Blanc de poulet cuit":0,"Riz blanc cuit":0.4,"Pâtes cuites":1.8,"Œuf entier":0,"Flocons d'avoine":10,"Banane":2.6,"Pomme":2.4,"Skyr nature":0,"Fromage blanc 0 %":0,"Thon au naturel":0,"Saumon":0,"Steak haché 5 % (cru)":0,"Pain complet":7,"Lait demi-écrémé":0,"Whey protéine":0,"Amandes":12.5,"Avocat":6.7,"Patate douce cuite":3.3,"Lentilles cuites":7.9,"Brocolis cuits":3.3,"Huile d'olive":0,"Beurre de cacahuète":6};
 const DEFAULT_FOODS = [
   ["Blanc de poulet cuit",165,31,0,3.6,120],["Riz blanc cuit",130,2.7,28,0.3,150],["Pâtes cuites",131,5,25,1.1,180],
   ["Œuf entier",143,12.6,0.7,9.5,50],["Flocons d'avoine",372,13.5,58.7,7,50],["Banane",89,1.1,23,0.3,120],
@@ -245,9 +247,9 @@ const DEFAULT_FOODS = [
   ["Amandes",579,21,22,50,30],["Avocat",160,2,9,15,80],["Patate douce cuite",90,2,21,0.1,200],
   ["Lentilles cuites",116,9,20,0.4,150],["Brocolis cuits",35,2.4,7,0.4,150],["Huile d'olive",884,0,0,100,10],
   ["Beurre de cacahuète",588,25,20,50,15]
-].map((f, i) => ({id:"f" + i, name:f[0], kcal:f[1], p:f[2], c:f[3], f:f[4], g:f[5]}));
+].map((f, i) => ({id:"f" + i, name:f[0], kcal:f[1], p:f[2], c:f[3], f:f[4], g:f[5], fi:FIBRES[f[0]] ?? 0}));
 const MEALS = [["matin","Petit-déjeuner"],["midi","Déjeuner"],["collation","Collation"],["soir","Dîner"]];
-const DEFAULT_GOALS = {kcal:"", p:"", c:"", f:"", water:2000, crea:3};
+const DEFAULT_GOALS = {kcal:"", p:"", c:"", f:"", fi:30, water:2000, crea:3};
 
 /* ================= Données ================= */
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -318,6 +320,12 @@ function migrate(){
     Object.values(S.drafts || {}).forEach(dr => dr.ex.forEach(e => { if(e.id === "tapis" && e.def) e.def.u = ["km/h","% pente","min"]; }));
     S.prog20g = true;
   }
+  // 9 déc. : fibres (valeurs des aliments de départ + objectif 30 g) (validé)
+  if(!S.fib1){
+    S.foods.forEach(f => { if(f.fi == null && /^f\d+$/.test(f.id) && FIBRES[f.name] != null) f.fi = FIBRES[f.name]; });
+    if(S.goals.fi == null) S.goals.fi = 30;
+    S.fib1 = true;
+  }
   S.v = 3;
 }
 let S;
@@ -345,7 +353,7 @@ const units = ex => ex.u || ["kg","reps"];
 const dkey = (d = new Date()) => { const x = new Date(d); return x.getFullYear() + "-" + String(x.getMonth()+1).padStart(2,"0") + "-" + String(x.getDate()).padStart(2,"0"); };
 const r1 = n => Math.round(n * 10) / 10;
 function dayLog(k){ if(!S.log[k]) S.log[k] = {items:[], water:0, creatine:false}; return S.log[k]; }
-function dayTotals(k){ const L = S.log[k]; const t = {kcal:0, p:0, c:0, f:0}; if(L) L.items.forEach(i => { t.kcal += i.kcal; t.p += i.p; t.c += i.c; t.f += i.f; }); return t; }
+function dayTotals(k){ const L = S.log[k]; const t = {kcal:0, p:0, c:0, f:0, fi:0}; if(L) L.items.forEach(i => { t.kcal += i.kcal; t.p += i.p; t.c += i.c; t.f += i.f; t.fi += i.fi || 0; }); return t; }
 function lastWeight(){ const b = S.body.filter(x => x.weight).sort((a,b) => b.date.localeCompare(a.date))[0]; return b ? b.weight : null; }
 function dayIndexToday(){ return (new Date().getDay() + 6) % 7; } // 0 = lundi
 function weekStart(d = new Date()){ const x = new Date(d); x.setHours(0,0,0,0); x.setDate(x.getDate() - ((x.getDay()+6)%7)); return x; }
@@ -909,6 +917,7 @@ function renderReview(app){
     <div class="card"><h3>Nutrition et habitudes</h3>
       ${kv("Jours renseignés", logged.length + " / 28")}
       ${avg("kcal") != null ? kv("Moyenne calories", Math.round(avg("kcal")) + " kcal" + (S.goals.kcal ? ` <span class="muted">(objectif ${S.goals.kcal})</span>` : "")) : ""}
+      ${avg("fi") != null ? kv("Moyenne fibres", Math.round(avg("fi")) + " g" + (S.goals.fi ? ` <span class="muted">(objectif ${S.goals.fi})</span>` : "")) : ""}
       ${avg("p") != null ? kv("Moyenne protéines", Math.round(avg("p")) + " g" + (S.goals.p ? ` <span class="muted">(objectif ${S.goals.p})</span>` : "")) : ""}
       ${protOk != null && logged.length ? kv("Objectif protéines atteint", protOk + " / " + logged.length + " jours") : ""}
       ${kv("Créatine prise", crea + " / 28 jours")}
@@ -971,13 +980,13 @@ function renderFood(app){
       <div class="row between"><div><span class="big">${Math.round(t.kcal)}</span> <span class="muted">kcal</span></div>
         <div style="text-align:right" class="small muted">${G.kcal ? (left >= 0 ? `reste <b style="color:var(--ink)">${Math.round(left)}</b> kcal` : `<b class="down">${Math.round(-left)}</b> kcal au-dessus`) : '<button class="btn sm ghost" id="setGoals">Fixer mes objectifs</button>'}</div></div>
       ${G.kcal ? `<div class="bar ${t.kcal > G.kcal * 1.1 ? "over" : ""}"><div style="width:${Math.min(100, t.kcal / G.kcal * 100)}%"></div></div>` : ""}
-      ${macroBar("Protéines", t.p, +G.p, "p")}${macroBar("Glucides", t.c, +G.c, "c")}${macroBar("Lipides", t.f, +G.f, "f")}
+      ${macroBar("Protéines", t.p, +G.p, "p")}${macroBar("Glucides", t.c, +G.c, "c")}${macroBar("Lipides", t.f, +G.f, "f")}${macroBar("Fibres", t.fi, +G.fi, "fi")}
     </div>
     ${habitsCard(k, false)}
     ${MEALS.map(([m, name]) => { const items = L.items.filter(i => i.meal === m), mt = items.reduce((s, i) => s + i.kcal, 0), mp = items.reduce((s, i) => s + i.p, 0);
       return `<div class="card">
         <div class="row between"><h3>${name}</h3><span class="small muted">${Math.round(mt)} kcal · ${fmtNum(mp)} g prot.</span></div>
-        ${items.map(i => `<div class="meal-item"><span class="grow"><b>${esc(i.name)}</b><br><span class="small muted">${i.g ? fmtNum(i.g) + " g · " : ""}${Math.round(i.kcal)} kcal · P ${fmtNum(i.p)} · G ${fmtNum(i.c)} · L ${fmtNum(i.f)}</span></span><button class="x" data-rmi="${i.id}" aria-label="Retirer">✕</button></div>`).join("")}
+        ${items.map(i => `<div class="meal-item"><span class="grow"><b>${esc(i.name)}</b><br><span class="small muted">${i.g ? fmtNum(i.g) + " g · " : ""}${Math.round(i.kcal)} kcal · P ${fmtNum(i.p)} · G ${fmtNum(i.c)} · L ${fmtNum(i.f)} · F ${fmtNum(i.fi || 0)}</span></span><button class="x" data-rmi="${i.id}" aria-label="Retirer">✕</button></div>`).join("")}
         ${quickRow(k, m, items)}
         <div class="row" style="margin-top:10px;gap:8px"><button class="btn sm" data-add="${m}">+ Ajouter</button>${items.length ? `<button class="btn sm light" data-fav="${m}">☆ Enregistrer ce repas</button>` : ""}</div>
       </div>`; }).join("")}
@@ -992,7 +1001,7 @@ function renderFood(app){
   app.querySelectorAll("[data-rmi]").forEach(b => b.onclick = () => { const L2 = dayLog(k); L2.items = L2.items.filter(i => i.id !== b.dataset.rmi); save(); rerender(); });
   app.querySelectorAll("[data-fav]").forEach(b => b.onclick = () => {
     const name = prompt("Nom de ce repas favori :", MEALS.find(x => x[0] === b.dataset.fav)[1] + " habituel"); if(!name) return;
-    S.favMeals.push({id:uid(), name:name.trim(), items:dayLog(k).items.filter(i => i.meal === b.dataset.fav).map(i => ({name:i.name, g:i.g, kcal:i.kcal, p:i.p, c:i.c, f:i.f}))});
+    S.favMeals.push({id:uid(), name:name.trim(), items:dayLog(k).items.filter(i => i.meal === b.dataset.fav).map(i => ({name:i.name, g:i.g, kcal:i.kcal, p:i.p, c:i.c, f:i.f, fi:i.fi || 0}))});
     save(); toast("Repas favori enregistré ⭐");
   });
 }
@@ -1020,17 +1029,18 @@ function quickAddSheet(meal){
     <label class="f">Nom (facultatif)</label><input id="qaN" placeholder="ex. Poké bowl">
     <div class="grid2"><div><label class="f">Calories (kcal)</label><input id="qaK" inputmode="decimal"></div><div><label class="f">Protéines (g)</label><input id="qaP" inputmode="decimal"></div></div>
     <div class="grid2"><div><label class="f">Glucides (g)</label><input id="qaC" inputmode="decimal"></div><div><label class="f">Lipides (g)</label><input id="qaF" inputmode="decimal"></div></div>
+    <label class="f">Fibres (g)</label><input id="qaFi" inputmode="decimal">
     <button class="btn block" style="margin-top:16px" id="qaOk">Ajouter</button>`);
   $("#qaBack").onclick = () => addFoodSheet(meal);
   $("#qaOk").onclick = () => {
     const kcal = num($("#qaK").value); if(kcal == null){ toast("Indique au moins les calories"); return; }
-    dayLog(foodDate).items.push({id:uid(), meal, name:$("#qaN").value.trim() || "Ajout rapide", g:null, kcal, p:num($("#qaP").value) || 0, c:num($("#qaC").value) || 0, f:num($("#qaF").value) || 0});
+    dayLog(foodDate).items.push({id:uid(), meal, name:$("#qaN").value.trim() || "Ajout rapide", g:null, kcal, p:num($("#qaP").value) || 0, c:num($("#qaC").value) || 0, f:num($("#qaF").value) || 0, fi:num($("#qaFi").value) || 0});
     save(); closeModal(); toast("Ajouté ✓"); rerender();
   };
 }
 function addItem(meal, food, g){
   const q = g / 100, L = dayLog(foodDate);
-  L.items.push({id:uid(), meal, name:food.name, g, kcal:food.kcal * q, p:food.p * q, c:food.c * q, f:food.f * q});
+  L.items.push({id:uid(), meal, name:food.name, g, kcal:food.kcal * q, p:food.p * q, c:food.c * q, f:food.f * q, fi:(food.fi || 0) * q});
   const ff = S.foods.find(x => x.id === food.id); if(ff){ ff.used = Date.now(); ff.lastG = g; }
   save();
 }
@@ -1045,7 +1055,7 @@ function addFoodSheet(meal, term = ""){
   const draw = () => {
     const q = $("#fSearch").value.trim().toLowerCase();
     const list = S.foods.filter(f => !q || f.name.toLowerCase().includes(q)).sort((a, b) => (b.used || 0) - (a.used || 0) || a.name.localeCompare(b.name, "fr"));
-    $("#fList").innerHTML = list.length ? list.map(f => `<div class="food-pick" data-fid="${f.id}"><span><b>${esc(f.name)}</b><br><span class="small muted">${f.kcal} kcal · P ${f.p} · G ${f.c} · L ${f.f} <i>(100 g)</i></span></span><span class="pill">+</span></div>`).join("")
+    $("#fList").innerHTML = list.length ? list.map(f => `<div class="food-pick" data-fid="${f.id}"><span><b>${esc(f.name)}</b><br><span class="small muted">${f.kcal} kcal · P ${f.p} · G ${f.c} · L ${f.f} · F ${f.fi ?? "–"} <i>(100 g)</i></span></span><span class="pill">+</span></div>`).join("")
       : `<p class="small muted">Aucun aliment trouvé. Essaie « Chercher en ligne » ou crée-le.</p>`;
     $("#fList").querySelectorAll("[data-fid]").forEach(el => el.onclick = () => qtySheet(meal, S.foods.find(f => f.id === el.dataset.fid)));
   };
@@ -1064,12 +1074,12 @@ function addFoodSheet(meal, term = ""){
 function qtySheet(meal, food){
   const g0 = food.lastG || food.g || 100;
   openModal(`<button class="back" id="qBack">‹ Retour</button><h2 style="margin:4px 0">${esc(food.name)}</h2>
-    <p class="sub small">Pour 100 g : ${food.kcal} kcal · P ${food.p} g · G ${food.c} g · L ${food.f} g</p>
+    <p class="sub small">Pour 100 g : ${food.kcal} kcal · P ${food.p} g · G ${food.c} g · L ${food.f} g · F ${food.fi ?? 0} g</p>
     <label class="f">Quantité (g ou ml)</label><input id="qG" inputmode="decimal" value="${g0}">
     <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">${[...new Set([food.g, 50, 100, 150, 200].filter(Boolean))].map(v => `<button class="btn sm ghost" data-qg="${v}">${v} g${v === food.g ? " (portion)" : ""}</button>`).join("")}</div>
     <div class="card" style="margin-top:14px;box-shadow:none;background:var(--pink-xl)" id="qRes"></div>
     <div class="grid2"><button class="btn light" id="qEdit">Modifier l'aliment</button><button class="btn" id="qOk">Ajouter</button></div>`);
-  const calc = () => { const g = num($("#qG").value) || 0, q = g / 100; $("#qRes").innerHTML = `<b class="big" style="font-size:24px">${Math.round(food.kcal * q)}</b> kcal<br><span class="small muted">Protéines ${fmtNum(food.p * q)} g · Glucides ${fmtNum(food.c * q)} g · Lipides ${fmtNum(food.f * q)} g</span>`; };
+  const calc = () => { const g = num($("#qG").value) || 0, q = g / 100; $("#qRes").innerHTML = `<b class="big" style="font-size:24px">${Math.round(food.kcal * q)}</b> kcal<br><span class="small muted">Protéines ${fmtNum(food.p * q)} g · Glucides ${fmtNum(food.c * q)} g · Lipides ${fmtNum(food.f * q)} g · Fibres ${fmtNum((food.fi || 0) * q)} g</span>`; };
   calc(); $("#qG").oninput = calc;
   document.querySelectorAll("[data-qg]").forEach(b => b.onclick = () => { $("#qG").value = b.dataset.qg; calc(); });
   $("#qBack").onclick = () => addFoodSheet(meal);
@@ -1084,6 +1094,7 @@ function foodForm(pre = {}, meal = null, note = ""){
     <p class="small muted" style="margin:10px 0 0">Valeurs pour <b>100 g</b> (regarde l'étiquette, colonne « pour 100 g »)</p>
     <div class="grid2"><div><label class="f">Calories (kcal)</label><input id="nfK" inputmode="decimal" value="${pre.kcal ?? ""}"></div><div><label class="f">Protéines (g)</label><input id="nfP" inputmode="decimal" value="${pre.p ?? ""}"></div></div>
     <div class="grid2"><div><label class="f">Glucides (g)</label><input id="nfC" inputmode="decimal" value="${pre.c ?? ""}"></div><div><label class="f">Lipides (g)</label><input id="nfF" inputmode="decimal" value="${pre.f ?? ""}"></div></div>
+    <label class="f">Fibres (g, facultatif)</label><input id="nfFi" inputmode="decimal" value="${pre.fi ?? ""}">
     <label class="f">Portion habituelle en g (facultatif)</label><input id="nfG" inputmode="decimal" value="${pre.g ?? ""}">
     <div class="grid2" style="margin-top:16px"><button class="btn light" id="nfCancel">${ex ? "Supprimer" : "Annuler"}</button><button class="btn" id="nfOk">Enregistrer</button></div>`);
   $("#nfCancel").onclick = () => {
@@ -1093,7 +1104,7 @@ function foodForm(pre = {}, meal = null, note = ""){
   $("#nfOk").onclick = () => {
     const name = $("#nfName").value.trim(), kcal = num($("#nfK").value);
     if(!name || kcal == null){ toast("Il faut au moins un nom et les calories"); return; }
-    const f = {id: ex ? ex.id : "u" + uid(), name, kcal, p:num($("#nfP").value) || 0, c:num($("#nfC").value) || 0, f:num($("#nfF").value) || 0, g:num($("#nfG").value) || null, code:pre.code || (ex && ex.code) || null, used:Date.now()};
+    const f = {id: ex ? ex.id : "u" + uid(), name, kcal, p:num($("#nfP").value) || 0, c:num($("#nfC").value) || 0, f:num($("#nfF").value) || 0, fi:num($("#nfFi").value) || 0, g:num($("#nfG").value) || null, code:pre.code || (ex && ex.code) || null, used:Date.now()};
     if(ex) Object.assign(ex, f); else S.foods.push(f);
     save(); toast("Aliment enregistré");
     if(meal) qtySheet(meal, ex || f); else { closeModal(); rerender(); }
@@ -1104,7 +1115,7 @@ function offToFood(p, code){
   const n = p.nutriments || {}, v = k => { const x = n[k + "_100g"]; return x == null ? null : r1(+x); };
   let kcal = v("energy-kcal"); if(kcal == null && n["energy_100g"] != null) kcal = Math.round(n["energy_100g"] / 4.184);
   const name = [p.product_name_fr || p.product_name, p.brands ? "(" + String(p.brands).split(",")[0].trim() + ")" : ""].filter(Boolean).join(" ").trim();
-  return {name, kcal: kcal == null ? null : Math.round(kcal), p:v("proteins"), c:v("carbohydrates"), f:v("fat"), g: p.serving_quantity ? r1(+p.serving_quantity) : null, code: code || p.code};
+  return {name, kcal: kcal == null ? null : Math.round(kcal), p:v("proteins"), c:v("carbohydrates"), f:v("fat"), fi:v("fiber"), g: p.serving_quantity ? r1(+p.serving_quantity) : null, code: code || p.code};
 }
 async function fetchProduct(code){
   const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=code,product_name,product_name_fr,brands,nutriments,serving_quantity`);
@@ -1147,7 +1158,7 @@ async function onlineSearch(meal, term){
     const d = await r.json();
     const list = (d.products || []).map(p => offToFood(p)).filter(f => f.name && f.kcal != null);
     if(!$("#oRes")) return;
-    $("#oRes").innerHTML = list.length ? list.map((f, i) => `<div class="food-pick" data-oi="${i}"><span><b>${esc(f.name)}</b><br><span class="small muted">${f.kcal} kcal · P ${f.p ?? "–"} · G ${f.c ?? "–"} · L ${f.f ?? "–"} (100 g)</span></span><span class="pill">+</span></div>`).join("") : `<p class="empty">Aucun résultat. Essaie un autre mot ou crée l'aliment.</p>`;
+    $("#oRes").innerHTML = list.length ? list.map((f, i) => `<div class="food-pick" data-oi="${i}"><span><b>${esc(f.name)}</b><br><span class="small muted">${f.kcal} kcal · P ${f.p ?? "–"} · G ${f.c ?? "–"} · L ${f.f ?? "–"} · F ${f.fi ?? "–"} (100 g)</span></span><span class="pill">+</span></div>`).join("") : `<p class="empty">Aucun résultat. Essaie un autre mot ou crée l'aliment.</p>`;
     document.querySelectorAll("[data-oi]").forEach(el => el.onclick = () => foodForm(list[+el.dataset.oi], meal, "Vérifie les valeurs avec l'étiquette, puis enregistre."));
   }catch(e){ if($("#oRes")) $("#oRes").innerHTML = `<p class="empty">Pas de connexion internet. Crée l'aliment à la main.</p>`; }
 }
@@ -1157,7 +1168,8 @@ function goalsSheet(){
     <p class="small muted">C'est toi qui fixes tes objectifs. Laisse un champ vide pour ne pas le suivre.</p>
     <label class="f">Calories (kcal)</label><input id="gK" inputmode="numeric" value="${G.kcal}">
     <div class="grid2"><div><label class="f">Protéines (g)</label><input id="gP" inputmode="numeric" value="${G.p}"></div><div><label class="f">Glucides (g)</label><input id="gC" inputmode="numeric" value="${G.c}"></div></div>
-    <div class="grid2"><div><label class="f">Lipides (g)</label><input id="gF" inputmode="numeric" value="${G.f}"></div><div><label class="f">Eau (ml)</label><input id="gW" inputmode="numeric" value="${G.water}"></div></div>
+    <div class="grid2"><div><label class="f">Lipides (g)</label><input id="gF" inputmode="numeric" value="${G.f}"></div><div><label class="f">Fibres (g)</label><input id="gFi" inputmode="numeric" value="${G.fi ?? 30}"></div></div>
+    <label class="f">Eau (ml)</label><input id="gW" inputmode="numeric" value="${G.water}">
     <label class="f">Créatine par jour (g)</label><input id="gCr" inputmode="decimal" value="${G.crea ?? 3}">
     <div class="tip" id="gHelp"></div>
     <button class="btn block" style="margin-top:16px" id="gOk">Enregistrer</button>`);
@@ -1168,7 +1180,7 @@ function goalsSheet(){
   };
   help(); ["#gP","#gC","#gF"].forEach(s => $(s).oninput = help);
   $("#mClose").onclick = closeModal;
-  $("#gOk").onclick = () => { S.goals = {kcal:num($("#gK").value) || "", p:num($("#gP").value) || "", c:num($("#gC").value) || "", f:num($("#gF").value) || "", water:num($("#gW").value) || 2000, crea:num($("#gCr").value) || 3}; save(); closeModal(); toast("Objectifs enregistrés"); rerender(); };
+  $("#gOk").onclick = () => { S.goals = {kcal:num($("#gK").value) || "", p:num($("#gP").value) || "", c:num($("#gC").value) || "", f:num($("#gF").value) || "", fi:num($("#gFi").value) || "", water:num($("#gW").value) || 2000, crea:num($("#gCr").value) || 3}; save(); closeModal(); toast("Objectifs enregistrés"); rerender(); };
 }
 
 /* ================= Réglages ================= */
@@ -1201,7 +1213,7 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance ATHLETIC depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 5.1</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 5.2</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   app.querySelectorAll("[data-pref]").forEach(c => c.onchange = () => { S.prefs = {...P(), [c.dataset.pref]: c.checked}; save(); });
@@ -1272,7 +1284,7 @@ function foodsManager(){
   openModal(`<div class="row between"><h2 style="margin:0">Mes aliments</h2><button class="icon-btn" id="mClose">Fermer</button></div>
     <input id="fmS" placeholder="Rechercher…" style="margin-top:12px"><button class="btn ghost block" style="margin-top:8px" id="fmNew">+ Nouvel aliment</button><div id="fmL"></div>`);
   const draw = () => { const q = $("#fmS").value.trim().toLowerCase();
-    $("#fmL").innerHTML = S.foods.filter(f => !q || f.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name, "fr")).map(f => `<div class="food-pick" data-fe="${f.id}"><span><b>${esc(f.name)}</b><br><span class="small muted">${f.kcal} kcal · P ${f.p} · G ${f.c} · L ${f.f} (100 g)${f.code ? " · 📷" : ""}</span></span><span class="icon-btn">✎</span></div>`).join("");
+    $("#fmL").innerHTML = S.foods.filter(f => !q || f.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name, "fr")).map(f => `<div class="food-pick" data-fe="${f.id}"><span><b>${esc(f.name)}</b><br><span class="small muted">${f.kcal} kcal · P ${f.p} · G ${f.c} · L ${f.f} · F ${f.fi ?? "–"} (100 g)${f.code ? " · 📷" : ""}</span></span><span class="icon-btn">✎</span></div>`).join("");
     $("#fmL").querySelectorAll("[data-fe]").forEach(el => el.onclick = () => foodForm(S.foods.find(f => f.id === el.dataset.fe))); };
   draw(); $("#fmS").oninput = draw; $("#mClose").onclick = closeModal; $("#fmNew").onclick = () => foodForm({});
 }

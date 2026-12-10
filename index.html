@@ -211,10 +211,10 @@ const DEFAULT_DAYS = [   // ATHLETIC 2.0 (validé le 8 déc. 2026)
     {id:"tractions", name:"Tractions strictes", sets:3, reps:"4–5", rest:180, u:["lest kg","reps"]},
     {id:"chest", name:"Chest press", sets:3, reps:"8–12", rest:120},
     {id:"lowrow", name:"Low row", sets:3, reps:"10–12", rest:90},
-    {id:"tirvert", name:"Tirage vertical", sets:2, reps:"10–12", rest:90},
-    {id:"elevlat", name:"Élévations latérales", sets:2, reps:"12–15", rest:60},
-    {id:"biceps", name:"Biceps", sets:2, reps:"10–12", rest:75},
-    {id:"triceps", name:"Triceps", sets:2, reps:"10–12", rest:75}
+    {id:"tirvert", name:"Tirage vertical", sets:3, reps:"10–12", rest:90},
+    {id:"elevlat", name:"Élévations latérales", sets:3, reps:"12–15", rest:60},
+    {id:"biceps", name:"Biceps", sets:3, reps:"10–12", rest:75},
+    {id:"triceps", name:"Triceps", sets:3, reps:"10–12", rest:75}
   ]},
   {id:"ven", day:"Vendredi", title:"Fessiers B (machines)", dur:"≤ 90 min", ex:[
     {id:"echauf", name:"Échauffement vélo / tapis", sets:1, reps:"5–8 min", rest:0, u:["vitesse/niv.","min"], ref:"Allure facile à modérée : tu dois pouvoir parler"},
@@ -222,17 +222,17 @@ const DEFAULT_DAYS = [   // ATHLETIC 2.0 (validé le 8 déc. 2026)
     {id:"pressehaut", name:"Presse pieds hauts", sets:3, reps:"10–12", rest:120, u:["kg/côté","reps"]},
     {id:"kickback", name:"Kickback machine", sets:3, reps:"12 / jambe", rest:60},
     {id:"abduction", name:"Hip abduction", sets:3, reps:"15–20", rest:60},
-    {id:"adduction", name:"Hip adduction", sets:2, reps:"12–15", rest:60}
+    {id:"adduction", name:"Hip adduction", sets:3, reps:"12–15", rest:60}
   ]},
   {id:"sam", day:"Samedi", title:"Cardio, handstand et abdominaux", dur:"≤ 90 min", ex:[
     {id:"handstand", name:"Handstand technique", sets:3, reps:"10 min, léger", rest:60, u:["tenue s","essais"]},
     {id:"tapis", name:"Tapis incliné", sets:1, reps:"25–30 min", rest:0, u:["km/h","% pente","min"], ref:"Départ vers 4,5 km/h et 12 % si confortable ; intensité modérée"},
     {id:"crunch", name:"Crunch lesté", sets:3, reps:"15", rest:60},
     {id:"obliques", name:"Obliques", sets:3, reps:"15", rest:60, ref:"Avec 5 kg"},
-    {id:"pallof", name:"Pallof press", sets:2, reps:"12 / côté", rest:60, ref:"Poulie à hauteur de poitrine, de côté : tendre les bras sans tourner"},
+    {id:"pallof", name:"Pallof press", sets:3, reps:"12 / côté", rest:60, ref:"Poulie à hauteur de poitrine, de côté : tendre les bras sans tourner"},
     {id:"releves", name:"Relevés de jambes", sets:3, reps:"12", rest:60, u:["kg","reps"]},
-    {id:"gainlat", name:"Gainage latéral", sets:2, reps:"30–45 s / côté", rest:45, u:["kg","sec"]},
-    {id:"gainage", name:"Gainage", sets:2, reps:"45–60 s", rest:60, u:["kg","sec"]}
+    {id:"gainlat", name:"Gainage latéral", sets:3, reps:"30–45 s / côté", rest:45, u:["kg","sec"]},
+    {id:"gainage", name:"Gainage", sets:3, reps:"45–60 s", rest:60, u:["kg","sec"]}
   ]},
   {id:"dim", day:"Dimanche", title:"Récupération", rest:true, text:"Repos complet."}
 ];
@@ -276,7 +276,7 @@ function migrate(){
     S.program = clone(DEFAULT_DAYS);
     S.program.forEach(d => (d.ex || []).forEach(e => { if(keep[e.id] && !e.ref) e.ref = keep[e.id]; else if(keep[e.id]) e.ref = keep[e.id] + " · " + e.ref; }));
     S.prog20 = true;
-    S.prog20b = S.prog20c = S.prog20d = S.prog20e = S.prog20f = S.prog20g = true;   // le programme par défaut contient déjà ces changements
+    S.prog20b = S.prog20c = S.prog20d = S.prog20e = S.prog20f = S.prog20g = S.prog20h = true;   // le programme par défaut contient déjà ces changements
   }
   // 8 déc. : vendredi haut du corps B → fessiers B (validé)
   if(!S.prog20b){
@@ -323,6 +323,11 @@ function migrate(){
     S.program.forEach(d => (d.ex || []).forEach(e => { if(e.id === "tapis") e.u = ["km/h","% pente","min"]; }));
     Object.values(S.drafts || {}).forEach(dr => dr.ex.forEach(e => { if(e.id === "tapis" && e.def) e.def.u = ["km/h","% pente","min"]; }));
     S.prog20g = true;
+  }
+  // 10 déc. : tous les exercices à 2 séries passent à 3 (validé)
+  if(!S.prog20h){
+    S.program.forEach(d => (d.ex || []).forEach(e => { if(e.sets === 2) e.sets = 3; }));
+    S.prog20h = true;
   }
   // 9 déc. : fibres (valeurs des aliments de départ + objectif 30 g) (validé)
   if(!S.fib1){
@@ -1232,7 +1237,7 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance ATHLETIC depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 5.4</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 5.5</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   app.querySelectorAll("[data-pref]").forEach(c => c.onchange = () => { S.prefs = {...P(), [c.dataset.pref]: c.checked}; save(); });

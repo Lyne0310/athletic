@@ -460,22 +460,26 @@ function renderHome(app){
 /* carte du jour : nutrition résumée + créatine + eau (Accueil et Nutrition) */
 function habitsCard(k, withFood = true){
   const L = S.log[k] || {items:[], water:0, creatine:false}, t = dayTotals(k), G = S.goals;
-  const wGoal = +G.water || 2000, glasses = Math.max(1, Math.round(wGoal / 250)), wDone = Math.round((L.water || 0) / 250);
+  const STEP = 275, wGoal = +G.water || 2000, glasses = Math.max(1, Math.ceil(wGoal / STEP)), wDone = Math.floor((L.water || 0) / STEP);
+  const litres = ml => (Math.round(ml / 100) / 10).toString().replace(".", ",");
   return `<div class="card">
     ${withFood ? `<div class="row between"><h3>Nutrition du jour</h3><button class="btn sm ghost" id="goFood">Ouvrir</button></div>
     <p class="small muted" style="margin:6px 0 2px"><b class="big" style="font-size:20px">${Math.round(t.kcal)}</b>${G.kcal ? " / " + G.kcal : ""} kcal · <b>${fmtNum(t.p)}</b>${G.p ? " / " + G.p : ""} g protéines</p>
     ${G.p ? `<div class="bar p"><div style="width:${Math.min(100, t.p / G.p * 100)}%"></div></div>` : ""}<div style="height:12px"></div>` : ""}
     <div class="habit">
       <button id="hCrea" class="${L.creatine ? "on" : ""}">${L.creatine ? "✓ " : "○ "}Créatine ${fmtNum(+G.crea || 3)} g</button>
-      <button id="hWater">💧 ${((L.water || 0) / 1000).toFixed(2).replace(".", ",")} / ${(wGoal / 1000).toString().replace(".", ",")} L<br><span class="small muted" style="font-weight:500">+250 ml</span></button>
+      <button data-water="275">💧 ${litres(L.water || 0)} / ${litres(wGoal)} L<br><span class="small muted" style="font-weight:500">+275 ml</span></button>
     </div>
-    <div class="glasses">${Array.from({length:glasses}, (_, i) => `<i class="${i < wDone ? "on" : ""}"></i>`).join("")}${wDone ? '<button class="icon-btn" id="hWaterMinus" style="margin-left:auto">−</button>' : ""}</div>
+    <div class="row" style="gap:8px;margin-top:8px"><button class="btn sm ghost" data-water="550">+ 550 ml</button><button class="btn sm ghost" data-water="750">+ 750 ml</button>
+      <span class="grow"></span>${L.water ? '<button class="btn sm light" id="hWaterMinus" aria-label="Annuler le dernier ajout d\'eau">− Annuler</button>' : ""}</div>
+    <div class="glasses">${Array.from({length:glasses}, (_, i) => `<i class="${i < wDone ? "on" : ""}"></i>`).join("")}</div>
   </div>`;
 }
 function bindHabits(k){
   const c = $("#hCrea"); if(c) c.onclick = () => { const L = dayLog(k); L.creatine = !L.creatine; save(); rerender(); };
-  const w = $("#hWater"); if(w) w.onclick = () => { const L = dayLog(k); L.water = (L.water || 0) + 250; save(); rerender(); };
-  const m = $("#hWaterMinus"); if(m) m.onclick = () => { const L = dayLog(k); L.water = Math.max(0, (L.water || 0) - 250); save(); rerender(); };
+  document.querySelectorAll("[data-water]").forEach(b => b.onclick = () => { const L = dayLog(k), ml = +b.dataset.water; L.water = (L.water || 0) + ml; (L.waterLog = L.waterLog || []).push(ml); save(); rerender(); });
+  // « Annuler » retire le dernier ajout (275, 550 ou 750 ml)
+  const m = $("#hWaterMinus"); if(m) m.onclick = () => { const L = dayLog(k), last = (L.waterLog || []).pop() || 275; L.water = Math.max(0, (L.water || 0) - last); save(); rerender(); };
 }
 function rerender(){ const y = window.scrollY; render(); window.scrollTo(0, y); }
 
@@ -1237,7 +1241,7 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance ATHLETIC depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 5.5</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 5.6</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   app.querySelectorAll("[data-pref]").forEach(c => c.onchange = () => { S.prefs = {...P(), [c.dataset.pref]: c.checked}; save(); });

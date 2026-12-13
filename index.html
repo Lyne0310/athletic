@@ -1496,7 +1496,7 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance ATHLETIC depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 6.1</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 6.2</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   app.querySelectorAll("[data-pref]").forEach(c => c.onchange = () => { S.prefs = {...P(), [c.dataset.pref]: c.checked}; save(); });
@@ -1529,16 +1529,16 @@ function importData(ev){
 }
 function importText(txt){
     let d; try{ txt = String(txt).trim(); txt = txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1); d = JSON.parse(txt); if(!d || !Array.isArray(d.sessions)) throw 0; }catch(e){ toast("Sauvegarde non reconnue"); return; }
-    const nb = d.sessions.length, nm = (d.body || []).length;
+    const nb = d.sessions.length, nm = (d.body || []).length, nc = d.cycle && d.cycle.days ? Object.keys(d.cycle.days).length : 0;
     openModal(`<h2 style="margin:0">Importer une sauvegarde</h2>
-      <p class="sub">${nb} séance(s)${nm ? ", " + nm + " mesure(s)" : ""}${d.kind === "archives" ? " · archives de tes débuts" : ""}</p>
+      <p class="sub">${nb} séance(s)${nm ? ", " + nm + " mesure(s)" : ""}${nc ? ", " + nc + " jour(s) de cycle" : ""}${d.kind === "archives" ? " · archives de tes débuts" : ""}</p>
       <button class="btn block" style="margin-top:14px" id="impMerge">Ajouter à mes données</button>
       <p class="small muted" style="margin:6px 2px 0">Garde tout ce que tu as déjà et ajoute le contenu du fichier, sans doublon.</p>
       <button class="btn danger block" style="margin-top:14px" id="impReplace">Tout remplacer</button>
       <p class="small muted" style="margin:6px 2px 0">Efface les données de l'appli et les remplace par celles du fichier.</p>
       <button class="btn light block" style="margin-top:14px" id="impCancel">Annuler</button>`);
     $("#impCancel").onclick = closeModal;
-    $("#impMerge").onclick = () => { const n = mergeData(d); save(); closeModal(); toast(`${n} séance(s) ajoutée(s) ✓`); go("home"); };
+    $("#impMerge").onclick = () => { const n = mergeData(d); save(); closeModal(); toast(nc && !nb ? "Historique du cycle importé ✓" : `${n} séance(s) ajoutée(s) ✓`); go("home"); };
     $("#impReplace").onclick = () => {
       if(!confirm("Effacer les données actuelles et les remplacer par le fichier ?")) return;
       S = blank(); mergeData(d); if(Array.isArray(d.program)) S.program = d.program; if(d.drafts) S.drafts = d.drafts;

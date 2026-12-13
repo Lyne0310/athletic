@@ -190,7 +190,7 @@ details summary::-webkit-details-marker{display:none}
    u = libellés des deux champs de saisie ; rest = repos conseillé en secondes ; ref = repère du bilan */
 const DEFAULT_DAYS = [   // ATHLETIC 2.0 (validé le 8 déc. 2026)
   {id:"lun", day:"Lundi", title:"Jambes : force et explosivité", dur:"≤ 90 min", ex:[
-    {id:"echauf", name:"Échauffement vélo / tapis", sets:1, reps:"5–8 min", rest:0, u:["vitesse/niv.","min"], ref:"Allure facile à modérée : tu dois pouvoir parler"},
+    {id:"echauf", name:"Échauffement vélo / tapis", sets:1, reps:"5–8 min", rest:0, u:["vitesse/niv.","% pente","min"], ref:"Allure facile à modérée : tu dois pouvoir parler"},
     {id:"hack", name:"Hack squat", sets:3, reps:"8–10", rest:150, u:["kg/côté","reps"]},
     {id:"presse", name:"Presse à cuisses", sets:3, reps:"10", rest:120, u:["kg/côté","reps"]},
     {id:"legext", name:"Leg extension", sets:3, reps:"12", rest:75},
@@ -198,7 +198,7 @@ const DEFAULT_DAYS = [   // ATHLETIC 2.0 (validé le 8 déc. 2026)
     {id:"mollets", name:"Mollets", sets:3, reps:"15", rest:60}
   ]},
   {id:"mar", day:"Mardi", title:"Fessiers A : force et stabilité", dur:"≤ 90 min", ex:[
-    {id:"echauf", name:"Échauffement vélo / tapis", sets:1, reps:"5–8 min", rest:0, u:["vitesse/niv.","min"], ref:"Allure facile à modérée : tu dois pouvoir parler"},
+    {id:"echauf", name:"Échauffement vélo / tapis", sets:1, reps:"5–8 min", rest:0, u:["vitesse/niv.","% pente","min"], ref:"Allure facile à modérée : tu dois pouvoir parler"},
     {id:"hipthrust", name:"Hip thrust", sets:3, reps:"8–12", rest:150, u:["kg/côté","reps"], ref:"Technique stricte, 1 à 3 reps en réserve"},
     {id:"rdl", name:"RDL (haltères)", sets:3, reps:"8–10", rest:150, u:["kg/main","reps"], ref:"Technique stricte, 1 à 3 reps en réserve"},
     {id:"bulgare", name:"Bulgarian split squat", sets:3, reps:"10 / jambe", rest:90},
@@ -207,7 +207,7 @@ const DEFAULT_DAYS = [   // ATHLETIC 2.0 (validé le 8 déc. 2026)
   ]},
   {id:"mer", day:"Mercredi", title:"Récupération", rest:true, text:"Repos / mobilité douce facultative."},
   {id:"jeu", day:"Jeudi", title:"Haut du corps : tractions et poussée", dur:"≤ 90 min", ex:[
-    {id:"echauf", name:"Échauffement vélo / tapis", sets:1, reps:"5–8 min", rest:0, u:["vitesse/niv.","min"], ref:"Allure facile à modérée : tu dois pouvoir parler"},
+    {id:"echauf", name:"Échauffement vélo / tapis", sets:1, reps:"5–8 min", rest:0, u:["vitesse/niv.","% pente","min"], ref:"Allure facile à modérée : tu dois pouvoir parler"},
     {id:"tractions", name:"Tractions strictes", sets:3, reps:"4–5", rest:180, u:["lest kg","reps"]},
     {id:"chest", name:"Chest press", sets:3, reps:"8–12", rest:120},
     {id:"lowrow", name:"Low row", sets:3, reps:"10–12", rest:90},
@@ -217,7 +217,7 @@ const DEFAULT_DAYS = [   // ATHLETIC 2.0 (validé le 8 déc. 2026)
     {id:"triceps", name:"Triceps", sets:3, reps:"10–12", rest:75}
   ]},
   {id:"ven", day:"Vendredi", title:"Fessiers B (machines)", dur:"≤ 90 min", ex:[
-    {id:"echauf", name:"Échauffement vélo / tapis", sets:1, reps:"5–8 min", rest:0, u:["vitesse/niv.","min"], ref:"Allure facile à modérée : tu dois pouvoir parler"},
+    {id:"echauf", name:"Échauffement vélo / tapis", sets:1, reps:"5–8 min", rest:0, u:["vitesse/niv.","% pente","min"], ref:"Allure facile à modérée : tu dois pouvoir parler"},
     {id:"hipthrust", name:"Hip thrust", sets:3, reps:"12–15", rest:90, u:["kg/côté","reps"], ref:"Plus léger que mardi, contraction en haut"},
     {id:"pressehaut", name:"Presse pieds hauts", sets:3, reps:"10–12", rest:120, u:["kg/côté","reps"]},
     {id:"kickback", name:"Kickback machine", sets:3, reps:"12 / jambe", rest:60},
@@ -276,7 +276,7 @@ function migrate(){
     S.program = clone(DEFAULT_DAYS);
     S.program.forEach(d => (d.ex || []).forEach(e => { if(keep[e.id] && !e.ref) e.ref = keep[e.id]; else if(keep[e.id]) e.ref = keep[e.id] + " · " + e.ref; }));
     S.prog20 = true;
-    S.prog20b = S.prog20c = S.prog20d = S.prog20e = S.prog20f = S.prog20g = S.prog20h = true;   // le programme par défaut contient déjà ces changements
+    S.prog20b = S.prog20c = S.prog20d = S.prog20e = S.prog20f = S.prog20g = S.prog20h = S.prog20i = true;   // le programme par défaut contient déjà ces changements
   }
   // 8 déc. : vendredi haut du corps B → fessiers B (validé)
   if(!S.prog20b){
@@ -328,6 +328,13 @@ function migrate(){
   if(!S.prog20h){
     S.program.forEach(d => (d.ex || []).forEach(e => { if(e.sets === 2) e.sets = 3; }));
     S.prog20h = true;
+  }
+  // 13 déc. : échauffement vélo / tapis en 3 cases (vitesse ou niveau, % pente, min) (validé)
+  if(!S.prog20i){
+    const W = ["vitesse/niv.","% pente","min"];
+    S.program.forEach(d => (d.ex || []).forEach(e => { if(e.id === "echauf") e.u = W; }));
+    Object.values(S.drafts || {}).forEach(dr => dr.ex.forEach(e => { if(e.id === "echauf" && e.def) e.def.u = W; }));
+    S.prog20i = true;
   }
   // 9 déc. : fibres (valeurs des aliments de départ + objectif 30 g) (validé)
   if(!S.fib1){
@@ -417,7 +424,7 @@ function renderHome(app){
     <div class="card day ${today.rest ? "restday" : "today"}" style="margin-top:16px" id="todayCard">
       <div class="row between"><span class="pill">Aujourd'hui · ${esc(today.day)}</span>${doneIdx.has(ti) ? '<span class="pill ok">Validée ✓</span>' : ""}</div>
       <h2 style="margin:10px 0 4px">${esc(today.title)}</h2>
-      ${today.rest ? `<p class="sub">${esc(today.text || "Repos")}</p>${S.drafts.libre ? "" : '<button class="btn ghost block" style="margin-top:12px" data-free>+ Séance libre</button>'}` :
+      ${today.rest ? `<p class="sub">${esc(today.text || "Repos")}</p>${missedThisWeek().length ? `<button class="btn block" style="margin-top:12px" id="catchUp">Rattraper une séance (${missedThisWeek().length})</button>` : ""}${S.drafts.libre ? "" : '<button class="btn ghost block" style="margin-top:8px" data-free>+ Séance libre</button>'}` :
         `<p class="sub">${today.ex.length} exercices · ${esc(today.dur || "")}</p>
          <button class="btn block" style="margin-top:12px" id="startToday">${draft ? "Reprendre : " + esc(draft.title || "séance en cours") : "Commencer la séance"}</button>`}
     </div>
@@ -455,6 +462,7 @@ function renderHome(app){
   const st = $("#startToday"); if(st) st.onclick = () => openSession(today.id);
   app.querySelectorAll("[data-free]").forEach(b => b.onclick = freeSheet);
   const rf = $("#resumeFree"); if(rf) rf.onclick = () => openSession("libre");
+  const cu = $("#catchUp"); if(cu) cu.onclick = catchUpSheet;
   bindHabits(dkey());
   const gf = $("#goFood"); if(gf) gf.onclick = () => go("food");
 }
@@ -625,6 +633,20 @@ const EX_LIBRARY = [
   ["Abdos et gainage", [["Abdominaux à la machine",null,60],["Crunch poulie",null,60],["Russian twist",null,45],["Gainage latéral",KS,45],["Dead bug",["kg","reps"],45],["Roue abdominale",["kg","reps"],60]]],
   ["Cardio", [["Vélo",["puissance","min"],0],["Rameur",["niveau","min"],0],["Elliptique",["niveau","min"],0],["Corde à sauter",["tours","min"],0],["Stairmaster",["niveau","min"],0]]]
 ];
+/* Rattraper : séances du programme des jours passés de la semaine, pas encore faites */
+function missedThisWeek(){
+  const ws = weekStart(), ti = dayIndexToday();
+  const doneIds = new Set(S.sessions.filter(s => new Date(s.date) >= ws).map(s => s.dayId));
+  return S.program.filter((d, i) => i < ti && !d.rest && d.ex && d.ex.length && !doneIds.has(d.id));
+}
+function catchUpSheet(){
+  const list = missedThisWeek();
+  openModal(`<div class="row between"><h2 style="margin:0">Rattraper une séance</h2><button class="icon-btn" id="mClose">Fermer</button></div>
+    <p class="sub small" style="margin-top:6px">Séances de cette semaine pas encore faites. Elle sera enregistrée à la date d'aujourd'hui.</p>
+    ${list.length ? list.map(d => `<div class="food-pick" data-cu="${d.id}"><span><b>${esc(d.title)}</b><br><span class="small muted">Prévue ${esc(d.day.toLowerCase())} · ${d.ex.length} exercices${S.drafts[d.id] ? " · brouillon en cours" : ""}</span></span><span class="pill">${S.drafts[d.id] ? "Reprendre" : "Faire"}</span></div>`).join("") : `<p class="empty">Toutes tes séances de la semaine sont faites 🎉</p>`}`);
+  $("#mClose").onclick = closeModal;
+  document.querySelectorAll("[data-cu]").forEach(el => el.onclick = () => { closeModal(); openSession(el.dataset.cu); });
+}
 /* Modifier une séance archivée : on la rouvre dans l'écran de séance, puis on remplace l'ancienne version */
 function editSession(id){
   const s = S.sessions.find(x => x.id === id); if(!s) return;
@@ -1282,7 +1304,7 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance ATHLETIC depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 5.7</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 5.8</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   app.querySelectorAll("[data-pref]").forEach(c => c.onchange = () => { S.prefs = {...P(), [c.dataset.pref]: c.checked}; save(); });

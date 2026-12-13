@@ -59,6 +59,8 @@ button{font:inherit;border:0;border-radius:14px;padding:12px 16px;cursor:pointer
 .wd.done i{background:var(--pink);color:#fff}
 .wd.today i{outline:2px solid var(--pink);outline-offset:2px}
 .wd.rest i{background:transparent;border:1px dashed #e4c6d2}
+.wd.rest.done i{background:#fff;border:2px dashed var(--pink);color:var(--pink)}
+.done-line{font-size:14px;color:var(--ok);margin-top:8px;font-weight:600}
 .bar{height:10px;background:var(--pink-l);border-radius:99px;overflow:hidden;margin-top:8px}
 .bar>div{height:100%;background:linear-gradient(90deg,#f37aa8,var(--pink));border-radius:99px}
 .day{cursor:pointer}
@@ -422,9 +424,9 @@ function renderHome(app){
     <p class="sub">${fmtDate(new Date(), {weekday:"long", day:"numeric", month:"long"})}</p>
 
     <div class="card day ${today.rest ? "restday" : "today"}" style="margin-top:16px" id="todayCard">
-      <div class="row between"><span class="pill">Aujourd'hui · ${esc(today.day)}</span>${doneIdx.has(ti) ? '<span class="pill ok">Validée ✓</span>' : ""}</div>
+      <div class="row between"><span class="pill">Aujourd'hui · ${esc(today.day)}</span>${doneIdx.has(ti) ? `<span class="pill ok">${today.rest ? "Récupération + séance" : "Validée ✓"}</span>` : ""}</div>
       <h2 style="margin:10px 0 4px">${esc(today.title)}</h2>
-      ${today.rest ? `<p class="sub">${esc(today.text || "Repos")}</p>${missedThisWeek().length ? `<button class="btn block" style="margin-top:12px" id="catchUp">Rattraper une séance (${missedThisWeek().length})</button>` : ""}${S.drafts.libre ? "" : '<button class="btn ghost block" style="margin-top:8px" data-free>+ Séance libre</button>'}` :
+      ${today.rest ? `<p class="sub">${esc(today.text || "Repos")}</p>${S.sessions.filter(x => dkey(x.date) === dkey()).map(x => `<div class="done-line">✓ ${sessTag(x) === "Rattrapée" ? "Séance rattrapée : " + esc(x.title) + " (" + esc(x.day.toLowerCase()) + ")" : "Séance libre : " + esc(x.title)}</div>`).join("")}${missedThisWeek().length ? `<button class="btn block" style="margin-top:12px" id="catchUp">Rattraper une séance (${missedThisWeek().length})</button>` : ""}${S.drafts.libre ? "" : '<button class="btn ghost block" style="margin-top:8px" data-free>+ Séance libre</button>'}` :
         `<p class="sub">${today.ex.length} exercices · ${esc(today.dur || "")}</p>
          <button class="btn block" style="margin-top:12px" id="startToday">${draft ? "Reprendre : " + esc(draft.title || "séance en cours") : "Commencer la séance"}</button>`}
     </div>
@@ -633,6 +635,13 @@ const EX_LIBRARY = [
   ["Abdos et gainage", [["Abdominaux à la machine",null,60],["Crunch poulie",null,60],["Russian twist",null,45],["Gainage latéral",KS,45],["Dead bug",["kg","reps"],45],["Roue abdominale",["kg","reps"],60]]],
   ["Cardio", [["Vélo",["puissance","min"],0],["Rameur",["niveau","min"],0],["Elliptique",["niveau","min"],0],["Corde à sauter",["tours","min"],0],["Stairmaster",["niveau","min"],0]]]
 ];
+/* Étiquette d'une séance : libre, ou rattrapée (faite un autre jour que celui prévu au programme) */
+function sessTag(s){
+  if(s.dayId === "libre") return "Séance libre";
+  const i = S.program.findIndex(d => d.id === s.dayId);
+  if(i < 0 || s.src === "archives") return "";
+  return i !== (new Date(s.date).getDay() + 6) % 7 ? "Rattrapée" : "";
+}
 /* Rattraper : séances du programme des jours passés de la semaine, pas encore faites */
 function missedThisWeek(){
   const ws = weekStart(), ti = dayIndexToday();
@@ -858,7 +867,7 @@ function renderHistory(app){
       const nd = s.ex.filter(e => e.done).length;
       const mins = s.start ? Math.round((new Date(s.date) - new Date(s.start)) / 60000) : null;
       return `<details class="card"><summary>
-        <div class="row between"><div><span class="pill">${esc(s.day)}</span> <span class="small muted">${fmtDate(s.date, {weekday:"long", day:"numeric", month:"long"})}</span>
+        <div class="row between"><div><span class="pill">${esc(s.day)}</span>${sessTag(s) ? ` <span class="pill grey">${sessTag(s)}</span>` : ""} <span class="small muted">${fmtDate(s.date, {weekday:"long", day:"numeric", month:"long"})}</span>
         <h3 style="margin-top:6px">${esc(s.title)}</h3><p class="sub small">${nd}/${s.ex.length} exercices validés${mins && mins < 400 ? " · " + mins + " min" : ""}</p></div><span class="muted">▾</span></div></summary>
         ${s.ex.map(e => `<div class="hist-ex"><b>${esc(e.name)}</b> ${e.done ? "✓" : ""}<br><span class="muted">${e.sets.length ? esc(e.sets.map(x => fmtSet(x, e.u || ["kg","reps"])).join(" | ")) : "—"}</span>${e.note ? `<br><span class="small" style="color:var(--pink-d)">${esc(e.note)}</span>` : ""}</div>`).join("")}
         ${s.note ? `<div class="note">${esc(s.note)}</div>` : ""}
@@ -1304,7 +1313,7 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance ATHLETIC depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 5.8</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 5.9</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   app.querySelectorAll("[data-pref]").forEach(c => c.onchange = () => { S.prefs = {...P(), [c.dataset.pref]: c.checked}; save(); });

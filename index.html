@@ -552,6 +552,7 @@ function renderSession(app){
         </div>
         ${last ? `<div class="last"><span><b>Dernière fois</b> (${fmtDate(last.s.date, {day:"numeric", month:"short"})}) : ${esc(last.e.sets.filter(hasVal).map(x => fmtSet(x, last.e.u || u)).join(" | "))}</span><button class="btn sm light" data-act="reuse">Copier</button></div>` : ""}
         ${suggestion(def, last)}
+        <div data-tread="${i}">${treadLine(e.sets, u)}</div>
         ${e.id === "handstand" ? `<button class="btn sm" style="margin-top:10px" data-act="chrono">⏱ Chrono handstand</button>` : ""}
         <div class="sets">${e.sets.map((s, j) => `
           <div class="set ${u.length > 2 ? "three" : ""}" data-j="${j}">
@@ -593,6 +594,7 @@ function renderSession(app){
   app.querySelectorAll(".ex input").forEach(inp => inp.onchange = inp.oninput = ev => {
     const i = +ev.target.closest(".ex").dataset.i, j = +ev.target.closest(".set").dataset.j;
     dr.ex[i].sets[j][ev.target.dataset.f] = ev.target.value.trim(); save();
+    const tl = app.querySelector(`[data-tread="${i}"]`); if(tl) tl.innerHTML = treadLine(dr.ex[i].sets, units(exDef(dr.ex[i].id)));
   });
   app.querySelectorAll(".ex [data-act]").forEach(b => b.onclick = ev => {
     const card = ev.target.closest(".ex"), i = +card.dataset.i, e = dr.ex[i], def = exDef(e.id), act = b.dataset.act;
@@ -773,6 +775,26 @@ function photoSheet(name){
   $("#phIn").onchange = async ev => { const f = ev.target.files[0]; if(!f) return; try{ await setPhoto(name, await shrink(f)); toast("Photo enregistrée ✓"); closeModal(); rerender(); }catch(e){ toast("Impossible de lire cette photo"); } };
   const d = $("#phDel"); if(d) d.onclick = async () => { if(confirm("Supprimer la photo de cette machine ?")){ await setPhoto(name, null); closeModal(); rerender(); } };
 }
+/* Estimation des calories sur tapis (formules ACSM marche / course), pour information seulement :
+   elles ne modifient jamais l'objectif nutrition, déjà calculé avec l'activité */
+function treadKcal(sets, u){
+  if(!u || u.length < 3 || u[1] !== "% pente") return null;
+  const kg = lastWeight(); if(!kg) return {noWeight:true};
+  let tot = 0, any = false;
+  sets.forEach(x => {
+    const kmh = num(x.a), pente = num(x.b) || 0, min = num(x.c);
+    if(!kmh || !min || kmh > 25 || (u[0] !== "km/h" && !pente)) return;   // échauffement vélo (sans pente) : pas d'estimation
+    const v = kmh * 1000 / 60, g = pente / 100;
+    const vo2 = kmh < 7.5 ? 0.1 * v + 1.8 * v * g + 3.5 : 0.2 * v + 0.9 * v * g + 3.5;
+    tot += vo2 * kg / 1000 * 5 * min; any = true;
+  });
+  return any ? {kcal:Math.round(tot / 5) * 5} : null;
+}
+function treadLine(sets, u){
+  const r = treadKcal(sets, u); if(!r) return "";
+  return r.noWeight ? `<div class="small muted" style="margin-top:8px">🔥 Ajoute ton poids dans Suivi → Corps pour estimer les calories.</div>`
+    : `<div class="small muted" style="margin-top:8px">🔥 ≈ ${r.kcal} kcal dépensées <i>(estimation, pour info : ne change pas ton objectif)</i></div>`;
+}
 /* Suggestion de progression : toutes les séries de la dernière fois au haut de la fourchette → augmenter */
 function suggestion(def, last){
   if(!last || !def.reps) return "";
@@ -869,7 +891,7 @@ function renderHistory(app){
       return `<details class="card"><summary>
         <div class="row between"><div><span class="pill">${esc(s.day)}</span>${sessTag(s) ? ` <span class="pill grey">${sessTag(s)}</span>` : ""} <span class="small muted">${fmtDate(s.date, {weekday:"long", day:"numeric", month:"long"})}</span>
         <h3 style="margin-top:6px">${esc(s.title)}</h3><p class="sub small">${nd}/${s.ex.length} exercices validés${mins && mins < 400 ? " · " + mins + " min" : ""}</p></div><span class="muted">▾</span></div></summary>
-        ${s.ex.map(e => `<div class="hist-ex"><b>${esc(e.name)}</b> ${e.done ? "✓" : ""}<br><span class="muted">${e.sets.length ? esc(e.sets.map(x => fmtSet(x, e.u || ["kg","reps"])).join(" | ")) : "—"}</span>${e.note ? `<br><span class="small" style="color:var(--pink-d)">${esc(e.note)}</span>` : ""}</div>`).join("")}
+        ${s.ex.map(e => `<div class="hist-ex"><b>${esc(e.name)}</b> ${e.done ? "✓" : ""}<br><span class="muted">${e.sets.length ? esc(e.sets.map(x => fmtSet(x, e.u || ["kg","reps"])).join(" | ")) : "—"}</span>${(() => { const r = treadKcal(e.sets, e.u); return r && r.kcal ? ` <span class="small muted">· 🔥 ≈ ${r.kcal} kcal</span>` : ""; })()}${e.note ? `<br><span class="small" style="color:var(--pink-d)">${esc(e.note)}</span>` : ""}</div>`).join("")}
         ${s.note ? `<div class="note">${esc(s.note)}</div>` : ""}
         <div class="row" style="gap:8px;margin-top:10px"><button class="btn sm" data-edit-sess="${s.id}">Modifier</button><button class="btn sm danger" data-del="${s.id}">Supprimer cette séance</button></div>
       </details>`; }).join("") : `<div class="empty">${calSel ? "Aucune séance ce jour-là." : "Aucune séance archivée pour l'instant.<br>Valide ta première séance pour la retrouver ici."}</div>`;
@@ -1313,7 +1335,7 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance ATHLETIC depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 5.9</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 6.0</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   app.querySelectorAll("[data-pref]").forEach(c => c.onchange = () => { S.prefs = {...P(), [c.dataset.pref]: c.checked}; save(); });

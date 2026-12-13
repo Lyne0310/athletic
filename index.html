@@ -371,7 +371,8 @@ const FREE_DAY = {id:"libre", day:"Libre", title:"Séance libre", ex:[]};
 const hasVal = x => !!(x.a || x.b || x.c);
 /* affichage d'une série : « 15 kg × 10 » ou, avec 3 cases, « 4,5 km/h · 12 % pente · 30 min » */
 const fmtSet = (x, u) => u.length > 2 || u[1] !== "reps" ? u.map((l, k) => ((x["abc"[k]] || "–") + " " + l)).join(" · ") : (x.a || "–") + " " + u[0] + " × " + (x.b || "–");
-const getDay = id => id === "libre" ? FREE_DAY : S.program.find(d => d.id === id);
+const EDIT_DAY = {id:"edit", day:"", title:"Modifier la séance", ex:[]};
+const getDay = id => id === "libre" ? FREE_DAY : id === "edit" ? EDIT_DAY : S.program.find(d => d.id === id);
 
 function lastFor(dayId, exId, exName){
   // dernière séance contenant cet exercice (même jour en priorité, sinon même nom)
@@ -523,11 +524,14 @@ function renderSession(app){
   const doneCount = dr.ex.filter(e => e.done).length;
   app.innerHTML = `
     <button class="back" id="back">‹ Retour</button>
-    <div class="row between"><div><span class="pill">${esc(dr.day || d.day)}</span><h1 style="font-size:24px">${esc(dr.title || d.title)}</h1></div></div>
-    <p class="sub"><span class="elapsed" id="elapsed"></span> · ${doneCount}/${dr.ex.length} exercices terminés</p>
+    ${view.dayId === "edit" ? `<div style="margin-top:6px"><span class="pill">Modification d'une séance</span>
+      <label class="f">Nom</label><input id="edTitle" value="${esc(dr.title)}">
+      <label class="f">Date</label><input type="date" id="edDate" value="${dr.date}" max="${dkey()}"></div>` :
+    `<div class="row between"><div><span class="pill">${esc(dr.day || d.day)}</span><h1 style="font-size:24px">${esc(dr.title || d.title)}</h1></div></div>
+    <p class="sub"><span class="elapsed" id="elapsed"></span> · ${doneCount}/${dr.ex.length} exercices terminés</p>`}
     <div style="height:12px"></div>
     ${dr.ex.map((e, i) => {
-      const def = exDef(e.id), u = units(def), last = lastFor(view.dayId, e.id, e.name);
+      const def = exDef(e.id), u = units(def), last = view.dayId === "edit" ? null : lastFor(view.dayId, e.id, e.name);
       return `<div class="card ex ${e.done ? "done" : ""}" data-i="${i}">
         <div class="ex-head">
           <button class="chk ${e.done ? "on" : ""}" data-act="done" aria-label="Exercice terminé">${e.done ? "✓" : ""}</button>
@@ -556,18 +560,25 @@ function renderSession(app){
       <label class="small muted" for="note">Notes : énergie, difficulté, sensations, records…</label>
       <textarea id="note" rows="3" style="margin-top:6px">${esc(dr.note)}</textarea>
     </div>
+    ${view.dayId === "edit" ? `<div class="sticky-actions"><button class="btn light" id="edCancel">Annuler</button><button class="btn" id="edSave">Enregistrer les modifications</button></div>` : `
     <div class="sticky-actions">
       <button class="btn light" id="saveDraft">Enregistrer</button>
       <button class="btn" id="finish">Valider la séance</button>
     </div>
-    <button class="btn danger block" style="margin-top:10px" id="discard">Abandonner ce brouillon</button>`;
+    <button class="btn danger block" style="margin-top:10px" id="discard">Abandonner ce brouillon</button>`}`;
 
   const upd = () => { const el = $("#elapsed"); if(!el) return;
     if(dr.date && dr.date !== dkey()){ el.textContent = "Séance du " + fmtDate(dr.date + "T12:00:00", {weekday:"long", day:"numeric", month:"long"}); return; }
     const t = Math.floor((Date.now() - new Date(dr.start)) / 60000); el.textContent = `Démarrée il y a ${t < 60 ? t + " min" : Math.floor(t/60) + " h " + String(t%60).padStart(2,"0")}`; };
   upd(); clearInterval(tick); tick = setInterval(() => { if(view && view.type === "session") upd(); else clearInterval(tick); }, 30000);
 
-  $("#back").onclick = () => { save(); view = null; keepAwake(false); render(); };
+  $("#back").onclick = () => { save(); if(view.dayId === "edit") tab = "history"; view = null; keepAwake(false); render(); };
+  if(view.dayId === "edit"){
+    $("#edTitle").oninput = ev => { dr.title = ev.target.value; save(); };
+    $("#edDate").onchange = ev => { if(ev.target.value && ev.target.value <= dkey()){ dr.date = ev.target.value; save(); } else { ev.target.value = dr.date; toast("La date ne peut pas être dans le futur"); } };
+    $("#edCancel").onclick = () => { delete S.drafts.edit; save(); view = null; tab = "history"; render(); toast("Modifications annulées"); };
+    $("#edSave").onclick = saveEdit;
+  }
   $("#note").oninput = ev => { dr.note = ev.target.value; save(); };
   app.querySelectorAll(".ex input").forEach(inp => inp.onchange = inp.oninput = ev => {
     const i = +ev.target.closest(".ex").dataset.i, j = +ev.target.closest(".set").dataset.j;
@@ -577,7 +588,7 @@ function renderSession(app){
     const card = ev.target.closest(".ex"), i = +card.dataset.i, e = dr.ex[i], def = exDef(e.id), act = b.dataset.act;
     if(act === "done"){ e.done = !e.done; if(e.done) e.sets.forEach(s => { if(hasVal(s)) s.ok = true; }); }
     if(act === "setok"){ const j = +ev.target.closest(".set").dataset.j, s = e.sets[j]; s.ok = !s.ok;
-      if(s.ok){ if(j === e.sets.length - 1 || e.sets.every(x => x.ok)) { e.done = e.sets.every(x => x.ok); } if(def.rest) startTimer(def.rest, e.sets.every(x => x.ok) ? e.name + " terminé" : e.name); } else e.done = false; }
+      if(s.ok){ if(j === e.sets.length - 1 || e.sets.every(x => x.ok)) { e.done = e.sets.every(x => x.ok); } if(def.rest && view.dayId !== "edit") startTimer(def.rest, e.sets.every(x => x.ok) ? e.name + " terminé" : e.name); } else e.done = false; }
     if(act === "reuse"){ const last = lastFor(view.dayId, e.id, e.name); if(last){ const ls = last.e.sets.filter(hasVal);
       // ne remplit que les cases encore vides : ce qui a déjà été saisi n'est jamais écrasé
       while(e.sets.length < ls.length) e.sets.push({a:"", b:"", ok:false});
@@ -597,9 +608,11 @@ function renderSession(app){
     save(); const y = window.scrollY; render(); window.scrollTo(0, y);
   });
   $("#addEx").onclick = () => addExToSession(view.dayId);
+  if(view.dayId !== "edit"){
   $("#saveDraft").onclick = () => { save(); toast("Brouillon enregistré"); view = null; render(); };
   $("#discard").onclick = () => { if(confirm("Supprimer ce brouillon ? Les valeurs saisies seront perdues.")){ delete S.drafts[view.dayId]; save(); view = null; stopTimer(); render(); } };
   $("#finish").onclick = finishSession;
+  }
 }
 const KC = ["kg/côté","reps"], KM = ["kg/main","reps"], KS = ["kg","sec"], LW = ["lest kg","reps"];
 const EX_LIBRARY = [
@@ -612,6 +625,31 @@ const EX_LIBRARY = [
   ["Abdos et gainage", [["Abdominaux à la machine",null,60],["Crunch poulie",null,60],["Russian twist",null,45],["Gainage latéral",KS,45],["Dead bug",["kg","reps"],45],["Roue abdominale",["kg","reps"],60]]],
   ["Cardio", [["Vélo",["puissance","min"],0],["Rameur",["niveau","min"],0],["Elliptique",["niveau","min"],0],["Corde à sauter",["tours","min"],0],["Stairmaster",["niveau","min"],0]]]
 ];
+/* Modifier une séance archivée : on la rouvre dans l'écran de séance, puis on remplace l'ancienne version */
+function editSession(id){
+  const s = S.sessions.find(x => x.id === id); if(!s) return;
+  if(S.drafts.edit && S.drafts.edit.editOf !== id && !confirm("Une autre modification est en cours. L'abandonner pour modifier cette séance ?")) return;
+  const pdef = eid => { for(const d of S.program) for(const e of (d.ex || [])) if(e.id === eid) return e; return null; };
+  S.drafts.edit = {editOf:id, frozen:true, title:s.title, day:s.day, date:dkey(s.date), start:s.start, note:s.note || "",
+    ex: s.ex.map(e => { const p = pdef(e.id) || {};
+      return {id:e.id, name:e.name, done:e.done, def:{sets:e.sets.length || 1, reps:p.reps || "", rest:p.rest || 0, u:e.u || p.u, ref:p.ref}, sets:(e.sets.length ? e.sets : [{a:"", b:""}]).map(x => ({a:x.a || "", b:x.b || "", c:x.c || "", ok:true}))}; })};
+  save(); openSession("edit");
+}
+function saveEdit(){
+  const dr = S.drafts.edit, i = S.sessions.findIndex(x => x.id === dr.editOf);
+  if(i < 0){ toast("Séance introuvable"); delete S.drafts.edit; save(); view = null; tab = "history"; render(); return; }
+  const old = S.sessions[i], sameDay = dkey(old.date) === dr.date;
+  const date = sameDay ? old.date : new Date(dr.date + "T18:00:00").toISOString();
+  const wd = new Date(dr.date + "T12:00:00").toLocaleDateString("fr-FR", {weekday:"long"});
+  const sess = {...old, title:(dr.title || "").trim() || old.title, day: sameDay ? old.day : wd.charAt(0).toUpperCase() + wd.slice(1), date, start: sameDay ? old.start : undefined, note:(dr.note || "").trim(),
+    ex: dr.ex.map(e => ({id:e.id, name:e.name, done:e.done || e.sets.some(hasVal), u:units(e.def || {}), sets:e.sets.filter(hasVal).map(x => x.c ? {a:x.a, b:x.b, c:x.c} : {a:x.a, b:x.b})}))};
+  // records : on retire ceux de l'ancienne version et on recalcule
+  ["pullups","handstand"].forEach(k => S.records[k] = S.records[k].filter(r => r.date !== old.date));
+  const pull = sess.ex.find(e => e.id === "tractions"); if(pull){ const m = Math.max(0, ...pull.sets.map(x => num(x.b) || 0)); if(m > 0) S.records.pullups.push({date:sess.date, value:m}); }
+  const hs = sess.ex.find(e => e.id === "handstand"); if(hs){ const m = Math.max(0, ...hs.sets.map(x => num(x.a) || 0)); if(m > 0) S.records.handstand.push({date:sess.date, value:m}); }
+  S.sessions[i] = sess; delete S.drafts.edit; save();
+  view = null; tab = "history"; histMode = "list"; render(); window.scrollTo(0,0); toast("Séance modifiée ✓");
+}
 /* Séance libre : jour de repos, séance en plus ou séance oubliée (date choisie) */
 function freeSheet(){
   const days = S.program.filter(d => !d.rest && d.ex && d.ex.length);
@@ -666,7 +704,7 @@ function axForm(dayId, e){
     <div class="grid2"><div><label class="f">Séries</label><input id="axSets" inputmode="numeric" value="${e.sets}"></div><div><label class="f">Répétitions</label><input id="axReps" value="${esc(e.reps)}"></div></div>
     <div class="grid2"><div><label class="f">Repos (secondes)</label><input id="axRest" inputmode="numeric" value="${e.rest || 0}"></div><div><label class="f">Champ 1 / champ 2</label>
       <select id="axU">${[["kg","reps"],["kg/côté","reps"],["kg/main","reps"],["lest kg","reps"],["kg","sec"],["km/h","min"],["km/h","% pente","min"]].map(o => `<option ${o.join("/") === u.join("/") ? "selected" : ""}>${o.join(" / ")}</option>`).join("")}${[["kg","reps"],["kg/côté","reps"],["kg/main","reps"],["lest kg","reps"],["kg","sec"],["km/h","min"],["km/h","% pente","min"]].some(o => o.join("/") === u.join("/")) ? "" : `<option selected>${esc(u.join(" / "))}</option>`}</select></div></div>
-    ${dayId === "libre" ? "" : `<label class="f" style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="axProg" style="width:22px;height:22px;accent-color:var(--pink)"> Ajouter aussi au programme du ${esc(d.day.toLowerCase())}</label>`}
+    ${dayId === "libre" || dayId === "edit" ? "" : `<label class="f" style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="axProg" style="width:22px;height:22px;accent-color:var(--pink)"> Ajouter aussi au programme du ${esc(d.day.toLowerCase())}</label>`}
     <button class="btn block" style="margin-top:16px" id="axOk">Ajouter à la séance</button>`);
   $("#axBack").onclick = () => addExToSession(dayId);
   $("#axOk").onclick = () => {
@@ -793,6 +831,7 @@ function renderHistory(app){
   if(histMode === "list"){
     if(calSel) list = list.filter(s => dkey(s.date) === calSel);
     body = calendarCard() + (calSel ? `<div class="row between" style="margin:4px 0 10px"><b>${fmtDate(calSel + "T12:00:00", {weekday:"long", day:"numeric", month:"long"})}</b><button class="btn sm light" id="calAll">Tout afficher</button></div>` : "");
+    if(S.drafts.edit) body += `<div class="card" style="border:2px solid var(--pink)"><b>Modification en cours</b><p class="small muted" style="margin:4px 0 10px">${esc(S.drafts.edit.title)} · ${fmtDate(S.drafts.edit.date + "T12:00:00", {day:"numeric", month:"long"})}</p><button class="btn block" id="resumeEdit">Reprendre la modification</button></div>`;
     body += list.length ? list.map(s => {
       const nd = s.ex.filter(e => e.done).length;
       const mins = s.start ? Math.round((new Date(s.date) - new Date(s.start)) / 60000) : null;
@@ -801,7 +840,7 @@ function renderHistory(app){
         <h3 style="margin-top:6px">${esc(s.title)}</h3><p class="sub small">${nd}/${s.ex.length} exercices validés${mins && mins < 400 ? " · " + mins + " min" : ""}</p></div><span class="muted">▾</span></div></summary>
         ${s.ex.map(e => `<div class="hist-ex"><b>${esc(e.name)}</b> ${e.done ? "✓" : ""}<br><span class="muted">${e.sets.length ? esc(e.sets.map(x => fmtSet(x, e.u || ["kg","reps"])).join(" | ")) : "—"}</span>${e.note ? `<br><span class="small" style="color:var(--pink-d)">${esc(e.note)}</span>` : ""}</div>`).join("")}
         ${s.note ? `<div class="note">${esc(s.note)}</div>` : ""}
-        <button class="btn sm danger" style="margin-top:10px" data-del="${s.id}">Supprimer cette séance</button>
+        <div class="row" style="gap:8px;margin-top:10px"><button class="btn sm" data-edit-sess="${s.id}">Modifier</button><button class="btn sm danger" data-del="${s.id}">Supprimer cette séance</button></div>
       </details>`; }).join("") : `<div class="empty">${calSel ? "Aucune séance ce jour-là." : "Aucune séance archivée pour l'instant.<br>Valide ta première séance pour la retrouver ici."}</div>`;
   } else {
     // liste des exercices ayant des données
@@ -816,6 +855,8 @@ function renderHistory(app){
   const ca = $("#calAll"); if(ca) ca.onclick = () => { calSel = null; render(); };
   app.querySelectorAll("[data-cal]").forEach(b => b.onclick = () => { calSel = calSel === b.dataset.cal ? null : b.dataset.cal; rerender(); });
   const cp = $("#calPrev"), cn = $("#calNext"); if(cp) cp.onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); rerender(); }; if(cn) cn.onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); rerender(); };
+  app.querySelectorAll("[data-edit-sess]").forEach(b => b.onclick = () => editSession(b.dataset.editSess));
+  const re = $("#resumeEdit"); if(re) re.onclick = () => openSession("edit");
   app.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { if(confirm("Supprimer définitivement cette séance de l'historique ?")){ const s = S.sessions.find(x => x.id === b.dataset.del); S.sessions = S.sessions.filter(x => x.id !== b.dataset.del); if(s){ ["pullups","handstand"].forEach(k => S.records[k] = S.records[k].filter(r => r.date !== s.date)); } save(); render(); } });
   const sel = $("#exSel"); if(sel) sel.onchange = () => { progEx = sel.value; render(); };
 }
@@ -1241,7 +1282,7 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance ATHLETIC depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 5.6</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 5.7</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   app.querySelectorAll("[data-pref]").forEach(c => c.onchange = () => { S.prefs = {...P(), [c.dataset.pref]: c.checked}; save(); });

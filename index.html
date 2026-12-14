@@ -144,15 +144,16 @@ details summary::-webkit-details-marker{display:none}
 .cmonth h3{text-align:center;text-transform:capitalize;margin:14px 0 6px;font-size:18px}
 .cmonth+.cmonth{border-top:1px solid var(--line)}
 .cgrid{display:grid;grid-template-columns:repeat(7,1fr);row-gap:6px}
-.cday{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-height:56px}
-.cday small{font-size:9.5px;font-weight:800;letter-spacing:.5px;color:var(--ink);line-height:1}
+.cday{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:64px;padding-top:12px}
+.cday small{position:absolute;top:0;font-size:9.5px;font-weight:800;letter-spacing:.5px;color:var(--ink);line-height:1}
 .cday button{width:40px;height:40px;border-radius:50%;background:none;padding:0;font-size:17px;font-weight:600;color:var(--ink)}
 .cday.tod button{font-weight:900}
 .cday button.per{background:#e2566e;color:#fff}
 .cday button.pred{border:2px dotted #e2566e;color:#e2566e}
 .cday button.fert{color:#3a9ea5}
 .cday button.ovu{border:2px dotted #3a9ea5;color:#3a9ea5}
-.cday i{width:5px;height:5px;border-radius:50%;background:#aaa;margin-top:2px}
+.cday i{display:inline-block;width:5px;height:5px;border-radius:50%;background:#aaa;vertical-align:middle}
+.cmk{display:flex;gap:3px;align-items:center;justify-content:center;font-size:10px;line-height:1;color:#d98aa0;margin-top:2px;height:10px}
 .chist{padding:12px 0;border-top:1px solid var(--line)}
 .chist:first-child{border-top:0;padding-top:0}
 .chist b{display:block;font-size:17px}
@@ -1356,7 +1357,7 @@ const fmtShort = k => fmtDate(k + "T12:00:00", {day:"numeric", month:"short"});
 /* périodes = jours de règles consécutifs (1 jour d'écart toléré) */
 function cycleData(){
   const C = (S.cycle = S.cycle || {days:{}});
-  const per = Object.keys(C.days).filter(k => C.days[k].period).sort();
+  const per = Object.keys(C.days).filter(k => C.days[k].period && !(C.days[k].auto && k > dkey())).sort();
   const periods = [];
   per.forEach(k => { const last = periods[periods.length - 1]; if(last && daysBetween(last.end, k) <= 2) last.end = k; else periods.push({start:k, end:k}); });
   const cycles = []; for(let i = 1; i < periods.length; i++) cycles.push({start:periods[i-1].start, len:daysBetween(periods[i-1].start, periods[i].start), per:daysBetween(periods[i-1].start, periods[i-1].end) + 1});
@@ -1412,6 +1413,7 @@ let cycEdit = null;   // mode « Modifier les dates » : ensemble des jours de r
 function cycleClass(k, cd){
   const d = S.cycle.days[k] || {};
   const per = cycEdit ? cycEdit.has(k) : d.period;
+  if(per && !cycEdit && d.auto && k > dkey()) return "pred";   // règles pré-enregistrées à venir : pointillés
   if(per) return "per";
   if(!cd.last || cycEdit) return "";
   for(let n = 0; n < 4; n++){
@@ -1449,7 +1451,7 @@ function renderCycle(app){
     const first = (d0.getDay() + 6) % 7, nDays = new Date(Y, M + 1, 0).getDate();
     let cells = ""; for(let i = 0; i < first; i++) cells += `<div></div>`;
     for(let d = 1; d <= nDays; d++){ const k = dkey(new Date(Y, M, d)), info = S.cycle.days[k] || {}, c = cycleClass(k, cd);
-      cells += `<div class="cday${k === today ? " tod" : ""}">${k === today ? "<small>AUJ.</small>" : ""}<button data-cd="${k}" class="${c}">${d}</button>${(info.sym && info.sym.length) || info.note ? "<i></i>" : ""}</div>`; }
+      cells += `<div class="cday${k === today ? " tod" : ""}">${k === today ? "<small>AUJ.</small>" : ""}<button data-cd="${k}" class="${c}">${d}</button>${(info.sym && info.sym.length) || info.note || info.sex ? `<span class="cmk">${info.sex ? "♥" : ""}${(info.sym && info.sym.length) || info.note ? "<i></i>" : ""}</span>` : ""}</div>`; }
     months += `<section class="cmonth" ${o === 0 ? 'id="cmNow"' : ""}><h3>${d0.toLocaleDateString("fr-FR", {month:"long"})}${Y !== new Date().getFullYear() ? " " + Y : ""}</h3><div class="cgrid">${cells}</div></section>`;
   }
   const hist = cd.last ? [`<div class="chist"><b>Cycle actuel : ${j} jour${j > 1 ? "s" : ""}</b><span>Démarré le ${fmtShort(cd.last.start)}</span>${cycleDots(cd.last.start, Math.max(j, 1), cd.last.end)}</div>`]
@@ -1461,6 +1463,7 @@ function renderCycle(app){
         <div class="small muted" style="margin-top:4px">${phaseOf(today, cd)} · ${cd.ovu ? "ovulation ~" + fmtShort(cd.ovu) : "ovulation non estimable"} · estimations</div>`
       : `<b>Commence ton suivi</b><p class="small muted" style="margin:6px 0 0">Note tes règles ou importe tes dates passées.</p>`}
       <button class="btn block" style="margin-top:16px;background:#e2566e" id="cyToday">Noter mes règles</button>
+      ${Object.keys(S.cycle.days).some(k => S.cycle.days[k].auto && S.cycle.days[k].period && k > today) ? `<button class="btn light block" style="margin-top:8px" id="cyEnd">Mes règles sont terminées</button>` : ""}
     </div>
     ${cycEdit ? `<div class="tip" style="position:sticky;top:0;z-index:6">Touche les jours où tu as eu tes règles pour les ajouter ou les retirer.</div>` : ""}
     <div class="cweek"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
@@ -1497,6 +1500,10 @@ function renderCycle(app){
   const ce = $("#cyEditCancel"); if(ce) ce.onclick = () => { cycEdit = null; rerender(); };
   $("#cyUsual").onchange = ev => { const v = parseInt(ev.target.value); S.cycle.usual = v >= 15 && v <= 60 ? v : ""; save(); rerender(); };
   $("#cyRecap").onclick = cycleRecap;
+  const ce2 = $("#cyEnd"); if(ce2) ce2.onclick = () => {
+    Object.keys(S.cycle.days).forEach(k => { const d = S.cycle.days[k]; if(d.auto && d.period && k > today){ delete d.period; delete d.flow; delete d.auto; if(!(d.sym && d.sym.length) && !d.note && !d.sex) delete S.cycle.days[k]; } });
+    save(); toast("Fin des règles enregistrée"); rerender();
+  };
   if(!renderCycle._scrolled){ renderCycle._scrolled = true; const now = $("#cmNow"); if(now) setTimeout(() => { const prev = now.previousElementSibling; (prev || now).scrollIntoView({block:"start"}); window.scrollBy(0, -60); }, 30); }
 }
 function cycleDaySheet(k, markPeriod = false){
@@ -1506,17 +1513,26 @@ function cycleDaySheet(k, markPeriod = false){
     <label class="f" style="display:flex;gap:10px;align-items:center;margin-top:14px;font-size:16px;color:var(--ink)"><input type="checkbox" id="cyPer" ${d.period ? "checked" : ""} style="width:24px;height:24px;accent-color:#e2566e"> Règles ce jour-là</label>
     ${d.period ? `<label class="f">Flux</label><div class="chips">${FLOWS.map(([v, l]) => `<button data-fl="${v}" class="${d.flow === v ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
     <label class="f">Symptômes</label><div class="chips">${SYMS.map(x => `<button data-sy="${esc(x)}" class="${d.sym.includes(x) ? "on" : ""}">${esc(x)}</button>`).join("")}</div>
+    <label class="f">Rapport</label><div class="chips">${[["","—"],["protege","Protégé"],["non","Non protégé"]].map(([v, l]) => `<button data-sx="${v}" class="${(d.sex || "") === v ? "on" : ""}">${l}</button>`).join("")}</div>
     <label class="f">Note</label><input id="cyNote" value="${esc(d.note || "")}" placeholder="Facultatif">
     <button class="btn block" style="margin-top:16px" id="cySave">Enregistrer</button>`);
   const bind = () => {
     $("#mClose").onclick = closeModal;
     $("#cyPer").onchange = ev => { d.note = $("#cyNote").value; d.period = ev.target.checked; if(d.period && !d.flow) d.flow = "moyen"; draw(); bind(); };
     document.querySelectorAll("[data-fl]").forEach(b => b.onclick = () => { d.note = $("#cyNote").value; d.flow = b.dataset.fl; draw(); bind(); });
+    document.querySelectorAll("[data-sx]").forEach(b => b.onclick = () => { d.note = $("#cyNote").value; d.sex = b.dataset.sx; if(!d.sex) delete d.sex; draw(); bind(); });
     document.querySelectorAll("[data-sy]").forEach(b => b.onclick = () => { d.note = $("#cyNote").value; const x = b.dataset.sy; d.sym = d.sym.includes(x) ? d.sym.filter(z => z !== x) : [...d.sym, x]; draw(); bind(); });
     $("#cySave").onclick = () => {
-      d.note = $("#cyNote").value.trim(); if(!d.period) delete d.flow;
-      if(!d.period && !d.sym.length && !d.note) delete S.cycle.days[k]; else S.cycle.days[k] = d;
-      save(); closeModal(); toast("Enregistré"); rerender();
+      d.note = $("#cyNote").value.trim(); if(!d.period){ delete d.flow; delete d.auto; } else delete d.auto;   // un jour confirmé n'est plus « pré-enregistré »
+      const wasPer = (S.cycle.days[k] || {}).period, prevPer = (S.cycle.days[addDays(k, -1)] || {}).period;
+      const nPer = cycleData().perAvg || 5;   // durée moyenne calculée avant d'ajouter ce nouveau jour
+      if(!d.period && !d.sym.length && !d.note && !d.sex) delete S.cycle.days[k]; else S.cycle.days[k] = d;
+      // début de règles : pré-enregistre les jours suivants selon ta durée moyenne
+      let pre = 0;
+      if(d.period && !wasPer && !prevPer){
+        for(let i = 1; i < nPer; i++){ const kk = addDays(k, i), x = S.cycle.days[kk] || {sym:[]}; if(!x.period){ x.period = true; x.auto = true; x.flow = x.flow || "moyen"; S.cycle.days[kk] = x; pre++; } }
+      }
+      save(); closeModal(); toast(pre ? `Enregistré · ${pre} jours pré-enregistrés` : "Enregistré"); rerender();
     };
   };
   draw(); bind();
@@ -1571,7 +1587,7 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance Lyne 360 depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">Lyne 360 · version 7.0</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">Lyne 360 · version 7.1</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   app.querySelectorAll("[data-pref]").forEach(c => c.onchange = () => { S.prefs = {...P(), [c.dataset.pref]: c.checked}; save(); });

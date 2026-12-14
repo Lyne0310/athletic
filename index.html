@@ -317,6 +317,8 @@ function blank(){ return {v:3, program:clone(DEFAULT_DAYS), sessions:[], drafts:
 function migrate(){
   const b = blank();
   ["foods","favMeals","log","goals","body","records","drafts","sessions","prefs","cycle"].forEach(k => { if(S[k] == null) S[k] = b[k]; });
+  // prénom : l'appli déjà utilisée garde « Lyne » ; une nouvelle installation le demande au premier lancement
+  if(S.prefs.name == null) S.prefs.name = (S.sessions.length || Object.keys(S.log).length || S.body.length || Object.keys(S.drafts).length || Object.keys((S.cycle || {}).days || {}).length) ? "Lyne" : "";
   // ATHLETIC 2.0 (8 déc.) : nouveau programme, repères conservés ; brouillons anciens figés
   if(!S.prog20){
     const old = S.program || [], keep = {}, defs = {};
@@ -473,7 +475,7 @@ function renderHome(app){
 
   app.innerHTML = `
     <div class="brand row" style="gap:8px"><span class="logo">L</span>LYNE 360</div>
-    <h1>${hour < 18 ? "Bonjour" : "Bonsoir"} Lyne</h1>
+    <h1>${hour < 18 ? "Bonjour" : "Bonsoir"}${P().name ? " " + esc(P().name) : ""}</h1>
     <p class="sub">${fmtDate(new Date(), {weekday:"long", day:"numeric", month:"long"})}</p>
 
     <div class="card day ${today.rest ? "restday" : "today"}" style="margin-top:16px" id="todayCard">
@@ -1583,6 +1585,8 @@ function cycleRecap(){
 /* ================= Réglages ================= */
 function renderSettings(app){
   app.innerHTML = `<div class="brand">LYNE 360</div><h1>Réglages</h1>
+    <h2>Mon prénom</h2>
+    <div class="card"><input id="sName" value="${esc(P().name || "")}" placeholder="Ton prénom" autocomplete="given-name"></div>
     <h2>Mon programme</h2>
     <div class="card"><p class="small muted" style="margin:0 0 10px">Modifie les exercices, séries, répétitions et temps de repos de chaque jour.</p>
       ${S.program.map(d => `<div class="row between" style="padding:9px 0;border-top:1px solid var(--line)"><span><b>${esc(d.day)}</b> <span class="muted small">${esc(d.title)}</span></span><button class="icon-btn" data-edit="${d.id}">Modifier</button></div>`).join("")}
@@ -1610,9 +1614,10 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance Lyne 360 depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">Lyne 360 · version 8.0</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">Lyne 360 · version 8.1</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
+  $("#sName").onchange = ev => { S.prefs = {...P(), name: ev.target.value.trim()}; save(); toast("Prénom enregistré"); };
   app.querySelectorAll("[data-pref]").forEach(c => c.onchange = () => { S.prefs = {...P(), [c.dataset.pref]: c.checked}; save(); });
   $("#sGoals").onclick = goalsSheet;
   $("#sFoods").onclick = foodsManager;
@@ -1747,7 +1752,19 @@ function editEx(dayId, i){
 }
 
 /* ================= Démarrage ================= */
-load(); render(); loadPhotos().then(() => { if(PHOTOS.size) rerender(); });
+/* premier lancement d'une nouvelle installation : demander le prénom */
+function welcome(){
+  if(P().name || P().welcomed) return;
+  openModal(`<div class="row" style="gap:10px"><span class="logo" style="width:36px;height:36px;font-size:17px">L</span><span class="brand">LYNE 360</span></div>
+    <h2 style="margin:16px 0 6px">Bienvenue</h2>
+    <p class="small muted" style="margin:0 0 12px">Tes données restent uniquement sur ce téléphone. Comment tu t'appelles ?</p>
+    <input id="wName" placeholder="Ton prénom" autocomplete="given-name">
+    <button class="btn block" style="margin-top:14px" id="wGo">C'est parti</button>`);
+  const done = () => { S.prefs = {...P(), name: $("#wName").value.trim(), welcomed: true}; save(); closeModal(); render(); };
+  $("#wGo").onclick = done;
+  $("#modal").onclick = e => { if(e.target.id === "modal") done(); };
+}
+load(); render(); welcome(); loadPhotos().then(() => { if(PHOTOS.size) rerender(); });
 if("serviceWorker" in navigator && location.protocol.startsWith("http")){
   // vérifie s'il existe une nouvelle version à chaque ouverture / retour dans l'appli
   navigator.serviceWorker.register("sw.js", {updateViaCache:"none"}).then(reg => {

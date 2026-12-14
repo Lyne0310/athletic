@@ -140,6 +140,28 @@ details summary::-webkit-details-marker{display:none}
 .cyc button i{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:var(--pink-d)}
 .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--muted);margin-top:10px}
 .legend b{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-2px;margin-right:4px}
+.cweek{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12px;font-weight:700;color:var(--muted);background:var(--bg);padding:8px 10px;border-bottom:1px solid var(--line);margin:0 -16px 8px}
+.cmonth h3{text-align:center;text-transform:capitalize;margin:14px 0 6px;font-size:18px}
+.cmonth+.cmonth{border-top:1px solid var(--line)}
+.cgrid{display:grid;grid-template-columns:repeat(7,1fr);row-gap:6px}
+.cday{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-height:56px}
+.cday small{font-size:9.5px;font-weight:800;letter-spacing:.5px;color:var(--ink);line-height:1}
+.cday button{width:40px;height:40px;border-radius:50%;background:none;padding:0;font-size:17px;font-weight:600;color:var(--ink)}
+.cday.tod button{font-weight:900}
+.cday button.per{background:#e2566e;color:#fff}
+.cday button.pred{border:2px dotted #e2566e;color:#e2566e}
+.cday button.fert{color:#3a9ea5}
+.cday button.ovu{border:2px dotted #3a9ea5;color:#3a9ea5}
+.cday i{width:5px;height:5px;border-radius:50%;background:#aaa;margin-top:2px}
+.chist{padding:12px 0;border-top:1px solid var(--line)}
+.chist:first-child{border-top:0;padding-top:0}
+.chist b{display:block;font-size:17px}
+.chist span{font-size:13px;color:var(--muted)}
+.dots{display:flex;flex-wrap:wrap;gap:3px;margin-top:8px}
+.dots b{display:inline-block;width:9px;height:9px;border-radius:50%}
+.dots .dp{background:#e2566e}.dots .df{background:#9fd3d6}.dots .do{background:#3a9ea5}.dots .dn{background:#e6e1e3}
+.cyfab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + var(--safe-b));background:#e2566e;color:#fff;border-radius:99px;padding:12px 22px;font-size:15px;box-shadow:0 6px 18px rgba(226,86,110,.35);z-index:15}
+.cyfab.cancel{bottom:calc(140px + var(--safe-b));background:#fff;color:var(--ink);border:1px solid var(--line);box-shadow:none}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .chips button{background:#fff;border:1px solid var(--line);color:var(--ink);padding:8px 12px;border-radius:99px;font-size:14px;font-weight:500}
 .chips button.on{background:var(--pink-l);border-color:var(--pink);color:var(--pink-d);font-weight:700}
@@ -936,7 +958,7 @@ function suiviHeader(){
   const b = (m, l) => `<button data-m="${m}" class="${histMode === m ? "on" : ""}">${l}</button>`;
   return `<div class="brand">ATHLETIC</div><h1>Suivi</h1><div style="height:12px"></div><div class="seg four five">${b("list","Séances")}${b("prog","Progrès")}${b("body","Corps")}${b("review","Bilan")}${b("cycle","Cycle")}</div>`;
 }
-function bindSuivi(app){ app.querySelectorAll(".seg button").forEach(b => b.onclick = () => { histMode = b.dataset.m; render(); window.scrollTo(0,0); }); }
+function bindSuivi(app){ app.querySelectorAll(".seg button").forEach(b => b.onclick = () => { histMode = b.dataset.m; cycEdit = null; renderCycle._scrolled = false; render(); window.scrollTo(0,0); }); }
 function calendarCard(){
   const y = calMonth.getFullYear(), m = calMonth.getMonth(), first = (new Date(y, m, 1).getDay() + 6) % 7, n = new Date(y, m + 1, 0).getDate();
   const days = new Set(S.sessions.map(s => dkey(s.date))), today = dkey();
@@ -1339,7 +1361,9 @@ function cycleData(){
   per.forEach(k => { const last = periods[periods.length - 1]; if(last && daysBetween(last.end, k) <= 2) last.end = k; else periods.push({start:k, end:k}); });
   const cycles = []; for(let i = 1; i < periods.length; i++) cycles.push({start:periods[i-1].start, len:daysBetween(periods[i-1].start, periods[i].start), per:daysBetween(periods[i-1].start, periods[i-1].end) + 1});
   const recent = cycles.slice(-6), lens = recent.map(c => c.len);
-  const avg = lens.length ? Math.round(lens.reduce((a, b) => a + b, 0) / lens.length) : 28;
+  const usable = lens.filter(l => l >= 21), base = usable.length ? usable : lens;   // cycles < 21 j : signalés mais écartés des prévisions
+  const allAvg = lens.length ? Math.round(lens.reduce((a, b) => a + b, 0) / lens.length) : null;
+  const avg = +C.usual >= 15 && +C.usual <= 60 ? +C.usual : base.length ? Math.round(base.reduce((a, b) => a + b, 0) / base.length) : 28;
   const perLens = periods.slice(-6).map(p => daysBetween(p.start, p.end) + 1), perAvg = perLens.length ? Math.round(perLens.reduce((a, b) => a + b, 0) / perLens.length) : 5;
   const irregular = lens.length >= 2 && (Math.max(...lens) - Math.min(...lens)) > 7;
   const alert = recent.some(c => c.len < 21 || c.len > 35);
@@ -1353,7 +1377,7 @@ function cycleData(){
     // cycles très courts : la règle des 14 jours tomberait pendant ou avant les règles → non estimable
     if(ovu <= addDays(addDays(next, -avg), perAvg)) ovu = null;
   }
-  return {periods, cycles, avg, perAvg, irregular, alert, last, next, ovu, enough:lens.length > 0};
+  return {periods, cycles, avg, allAvg, perAvg, irregular, alert, last, next, ovu, enough:lens.length > 0, usual:+C.usual || null};
 }
 /* statut d'un jour pour le calendrier : règles notées, règles prévues, fenêtre fertile, ovulation */
 function dayStatus(k, cd){
@@ -1384,45 +1408,96 @@ function cycleHomeLine(){
   const j = daysBetween(cd.last.start, dkey()) + 1;
   return `<p class="small muted" style="text-align:center;margin:18px 6px 0;opacity:.8">Cycle · J${j} · ${phaseOf(dkey(), cd)}${cd.ovu ? ` · ovul. ~${fmtShort(cd.ovu)}` : ""} · proch. ~${fmtShort(cd.next)}</p>`;
 }
+let cycEdit = null;   // mode « Modifier les dates » : ensemble des jours de règles en cours d'édition
+function cycleClass(k, cd){
+  const d = S.cycle.days[k] || {};
+  const per = cycEdit ? cycEdit.has(k) : d.period;
+  if(per) return "per";
+  if(!cd.last || cycEdit) return "";
+  for(let n = 0; n < 4; n++){
+    const nx = addDays(cd.next, cd.avg * n), ov = addDays(nx, -14);
+    if(k >= nx && k < addDays(nx, cd.perAvg) && k > dkey()) return "pred";
+    if(!cd.ovu) continue;
+    if(k === ov) return "ovu";
+    if(k >= addDays(ov, -5) && k <= addDays(ov, 1)) return "fert";
+  }
+  return "";
+}
+function cycleDots(start, len, perEnd){
+  // une pastille par jour : règles, fenêtre fertile et ovulation estimées, autres jours
+  const ov = len >= 21 ? len - 14 : null; let h = "";
+  for(let i = 0; i < len; i++){
+    const k = addDays(start, i), isPer = (S.cycle.days[k] || {}).period || k <= perEnd;
+    const c = isPer ? "dp" : ov != null && i === ov - 1 ? "do" : ov != null && i >= ov - 6 && i <= ov ? "df" : "dn";
+    h += `<b class="${c}"></b>`;
+  }
+  return `<div class="dots">${h}</div>`;
+}
 function renderCycle(app){
-  const cd = cycleData(), today = dkey(), y = cycMonth.getFullYear(), m = cycMonth.getMonth();
-  const first = (new Date(y, m, 1).getDay() + 6) % 7, nDays = new Date(y, m + 1, 0).getDate();
-  let cells = ["L","M","M","J","V","S","D"].map(d => `<span>${d}</span>`).join("");
-  for(let i = 0; i < first; i++) cells += `<button disabled></button>`;
-  for(let d = 1; d <= nDays; d++){ const k = dkey(new Date(y, m, d)), st = dayStatus(k, cd), info = S.cycle.days[k] || {};
-    cells += `<button data-cd="${k}" class="${st} ${k === today ? "tod" : ""}" ${k > today ? "" : ""}>${d}${(info.sym && info.sym.length) || info.note ? "<i></i>" : ""}</button>`; }
+  const cd = cycleData(), today = dkey();
   const j = cd.last ? daysBetween(cd.last.start, today) + 1 : null;
+  let msg = "";
+  if(cd.last){
+    const inPer = (S.cycle.days[today] || {}).period, dn = daysBetween(today, cd.next);
+    msg = inPer ? "Règles en cours" : dn > 1 ? `Règles prévues dans ${dn} jours` : dn === 1 ? "Règles prévues demain" : dn === 0 ? "Règles prévues aujourd'hui" : `Retard de ${-dn} jour${-dn > 1 ? "s" : ""}`;
+  }
+  // mois affichés : 2 mois avant → 3 mois après
+  const base = new Date(); base.setDate(1);
+  let months = "";
+  for(let o = -2; o <= 3; o++){
+    const y = base.getFullYear(), m = base.getMonth() + o, d0 = new Date(y, m, 1), Y = d0.getFullYear(), M = d0.getMonth();
+    const first = (d0.getDay() + 6) % 7, nDays = new Date(Y, M + 1, 0).getDate();
+    let cells = ""; for(let i = 0; i < first; i++) cells += `<div></div>`;
+    for(let d = 1; d <= nDays; d++){ const k = dkey(new Date(Y, M, d)), info = S.cycle.days[k] || {}, c = cycleClass(k, cd);
+      cells += `<div class="cday${k === today ? " tod" : ""}">${k === today ? "<small>AUJ.</small>" : ""}<button data-cd="${k}" class="${c}">${d}</button>${(info.sym && info.sym.length) || info.note ? "<i></i>" : ""}</div>`; }
+    months += `<section class="cmonth" ${o === 0 ? 'id="cmNow"' : ""}><h3>${d0.toLocaleDateString("fr-FR", {month:"long"})}${Y !== new Date().getFullYear() ? " " + Y : ""}</h3><div class="cgrid">${cells}</div></section>`;
+  }
+  const hist = cd.last ? [`<div class="chist"><b>Cycle actuel : ${j} jour${j > 1 ? "s" : ""}</b><span>Démarré le ${fmtShort(cd.last.start)}</span>${cycleDots(cd.last.start, Math.max(j, 1), cd.last.end)}</div>`]
+    .concat(cd.cycles.slice().reverse().slice(0, 8).map(c => `<div class="chist"><b style="${c.len < 21 || c.len > 35 ? "color:#c0392b" : ""}">${c.len} jours</b><span>${fmtShort(c.start)} – ${fmtShort(addDays(c.start, c.len - 1))}</span>${cycleDots(c.start, c.len, addDays(c.start, c.per - 1))}</div>`)).join("") : "";
   app.innerHTML = suiviHeader() + `
-    <div class="card">
-      ${cd.last ? `<div class="row between"><b>Jour ${j} du cycle</b><span class="pill grey">${phaseOf(today, cd)}</span></div>
-        <div class="kv"><span>Prochaines règles</span><b>vers le ${fmtShort(cd.next)} <span class="small muted">(estimation)</span></b></div>
-        ${cd.ovu ? `<div class="kv"><span>Ovulation</span><b>vers le ${fmtShort(cd.ovu)} <span class="small muted">(estimation)</span></b></div>
-        <div class="kv"><span>Fenêtre fertile</span><b>${fmtShort(addDays(cd.ovu, -5))} → ${fmtShort(addDays(cd.ovu, 1))}</b></div>` : `<div class="kv"><span>Ovulation</span><b class="muted">non estimable</b></div><p class="small muted" style="margin:6px 0 0">Tes cycles sont trop courts pour estimer l'ovulation avec la méthode habituelle.</p>`}
-        ${!cd.enough ? `<p class="small muted" style="margin:8px 0 0">Note au moins deux débuts de règles pour des estimations basées sur ton cycle (28 jours par défaut).</p>` : ""}
-        ${cd.irregular ? `<div class="tip">Cycles irréguliers : estimations peu précises.</div>` : ""}
-        ${cd.alert ? `<div class="tip">Un ou plusieurs cycles récents durent moins de 21 jours ou plus de 35 jours : à signaler à ton médecin ou ta sage-femme.</div>` : ""}`
-      : `<b>Commence ton suivi</b><p class="small muted" style="margin:6px 0 0">Touche un jour du calendrier pour noter tes règles, ou importe tes dates passées.</p>`}
-      <button class="btn block" style="margin-top:12px" id="cyToday">${(S.cycle.days[today] || {}).period ? "Modifier aujourd'hui" : "Règles aujourd'hui"}</button>
+    <div class="card" style="text-align:center;padding:22px 16px">
+      ${cd.last ? `<div class="small muted">Jour</div><div style="font-size:56px;font-weight:800;line-height:1;color:var(--ink)">${j}</div>
+        <div style="font-size:18px;font-weight:700;color:#d9486a;margin-top:8px">${msg}</div>
+        <div class="small muted" style="margin-top:4px">${phaseOf(today, cd)} · ${cd.ovu ? "ovulation ~" + fmtShort(cd.ovu) : "ovulation non estimable"} · estimations</div>`
+      : `<b>Commence ton suivi</b><p class="small muted" style="margin:6px 0 0">Note tes règles ou importe tes dates passées.</p>`}
+      <button class="btn block" style="margin-top:16px;background:#e2566e" id="cyToday">Noter mes règles</button>
+    </div>
+    ${cycEdit ? `<div class="tip" style="position:sticky;top:0;z-index:6">Touche les jours où tu as eu tes règles pour les ajouter ou les retirer.</div>` : ""}
+    <div class="cweek"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+    <div class="card" style="padding:4px 10px 10px">${months}
+      <div class="legend" style="justify-content:center"><span><b style="background:#e2566e"></b>Règles</span><span><b style="border:2px dotted #e2566e"></b>Prévues</span><span><b style="background:#3a9ea5"></b>Fertile</span><span><b style="border:2px dotted #3a9ea5"></b>Ovulation</span></div>
+    </div>
+    <h2>Historique des cycles</h2>
+    <div class="card">${hist || `<p class="small muted" style="margin:0">Note tes règles pour voir tes cycles ici.</p>`}
+      <div class="legend"><span><b style="background:#e2566e"></b>Règles</span><span><b style="background:#9fd3d6"></b>Période fertile</span><span><b style="background:#3a9ea5"></b>Ovulation</span></div>
     </div>
     <div class="card">
-      <div class="row between"><button class="icon-btn" id="cyPrev">‹</button><b style="text-transform:capitalize">${cycMonth.toLocaleDateString("fr-FR", {month:"long", year:"numeric"})}</b><button class="icon-btn" id="cyNext">›</button></div>
-      <div class="cyc">${cells}</div>
-      <div class="legend"><span><b style="background:#e2566e"></b>Règles</span><span><b style="background:#fbe0e6"></b>Prévues</span><span><b style="background:#ece6fb"></b>Fenêtre fertile</span><span><b style="box-shadow:0 0 0 2px #7d6ae0 inset"></b>Ovulation</span></div>
-      <p class="small muted" style="margin:8px 0 0">Touche un jour pour noter règles, flux, symptômes. Estimations indicatives : ce n'est pas une contraception.</p>
-    </div>
-    <h2>Mes cycles</h2>
-    <div class="card">
-      ${cd.cycles.length ? `<div class="kv"><span>Durée moyenne du cycle</span><b>${cd.avg} jours</b></div><div class="kv"><span>Durée moyenne des règles</span><b>${cd.perAvg} jours</b></div>` +
-        cd.cycles.slice().reverse().slice(0, 8).map(c => `<div class="kv"><span>${fmtDate(c.start + "T12:00:00", {day:"numeric", month:"long"})}</span><span>cycle <b style="color:${c.len < 21 || c.len > 35 ? "#c0392b" : "var(--ink)"}">${c.len} j</b> · règles ${c.per} j</span></div>`).join("")
-        : `<p class="small muted" style="margin:0">Les durées apparaîtront dès deux débuts de règles notés.</p>`}
+      ${cd.enough ? `<div class="kv"><span>Durée utilisée pour les prévisions</span><b>${cd.avg} jours${cd.usual ? " (ton réglage)" : ""}</b></div>${cd.allAvg != null ? `<div class="kv"><span>Moyenne de tous tes cycles</span><b>${cd.allAvg} jours</b></div>` : ""}<div class="kv"><span>Durée moyenne des règles</span><b>${cd.perAvg} jours</b></div>` : ""}
+      ${cd.irregular ? `<div class="tip">Cycles irréguliers : estimations peu précises. Les cycles de moins de 21 jours ne sont pas utilisés pour les prévisions.</div>` : ""}
+      ${cd.alert ? `<div class="tip">Un ou plusieurs cycles récents durent moins de 21 jours ou plus de 35 jours : à signaler à ton médecin ou ta sage-femme.</div>` : ""}
+      <label class="f">Durée habituelle de mon cycle (facultatif)</label>
+      <div class="row"><input id="cyUsual" inputmode="numeric" placeholder="automatique" value="${S.cycle.usual || ""}"><span class="muted">jours</span></div>
       <button class="btn light block" style="margin-top:12px" id="cyRecap">Récapitulatif pour mon rendez-vous</button>
-    </div>`;
+    </div>
+    <button class="cyfab" id="cyEditBtn">${cycEdit ? "Enregistrer" : "Modifier les dates"}</button>
+    ${cycEdit ? `<button class="cyfab cancel" id="cyEditCancel">Annuler</button>` : ""}`;
   bindSuivi(app);
-  $("#cyPrev").onclick = () => { cycMonth = new Date(y, m - 1, 1); rerender(); };
-  $("#cyNext").onclick = () => { cycMonth = new Date(y, m + 1, 1); rerender(); };
   $("#cyToday").onclick = () => cycleDaySheet(today, !(S.cycle.days[today] || {}).period);
-  app.querySelectorAll("[data-cd]").forEach(b => b.onclick = () => cycleDaySheet(b.dataset.cd));
+  app.querySelectorAll("[data-cd]").forEach(b => b.onclick = () => {
+    const k = b.dataset.cd;
+    if(cycEdit){ if(k > today){ toast("Pas de date dans le futur"); return; } cycEdit.has(k) ? cycEdit.delete(k) : cycEdit.add(k); b.className = cycEdit.has(k) ? "per" : ""; return; }
+    cycleDaySheet(k);
+  });
+  $("#cyEditBtn").onclick = () => {
+    if(!cycEdit){ cycEdit = new Set(Object.keys(S.cycle.days).filter(k => S.cycle.days[k].period)); const y = window.scrollY; render(); window.scrollTo(0, y); return; }
+    Object.keys(S.cycle.days).forEach(k => { const d = S.cycle.days[k]; if(d.period && !cycEdit.has(k)){ delete d.period; delete d.flow; if(!(d.sym && d.sym.length) && !d.note) delete S.cycle.days[k]; } });
+    cycEdit.forEach(k => { const d = S.cycle.days[k] = S.cycle.days[k] || {sym:[]}; if(!d.period){ d.period = true; d.flow = d.flow || "moyen"; } });
+    cycEdit = null; save(); toast("Dates enregistrées"); rerender();
+  };
+  const ce = $("#cyEditCancel"); if(ce) ce.onclick = () => { cycEdit = null; rerender(); };
+  $("#cyUsual").onchange = ev => { const v = parseInt(ev.target.value); S.cycle.usual = v >= 15 && v <= 60 ? v : ""; save(); rerender(); };
   $("#cyRecap").onclick = cycleRecap;
+  if(!renderCycle._scrolled){ renderCycle._scrolled = true; const now = $("#cmNow"); if(now) setTimeout(() => { const prev = now.previousElementSibling; (prev || now).scrollIntoView({block:"start"}); window.scrollBy(0, -60); }, 30); }
 }
 function cycleDaySheet(k, markPeriod = false){
   const d = clone(S.cycle.days[k] || {}); if(markPeriod){ d.period = true; d.flow = d.flow || "moyen"; }
@@ -1496,7 +1571,7 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance ATHLETIC depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 6.2</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 6.3</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   app.querySelectorAll("[data-pref]").forEach(c => c.onchange = () => { S.prefs = {...P(), [c.dataset.pref]: c.checked}; save(); });

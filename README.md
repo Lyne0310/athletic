@@ -1,4 +1,4 @@
-# ATHLETIC
+# Lyne 360 (ex-ATHLETIC)
 
 Carnet d'entraînement personnel (application web installable / PWA), interface rose, en français.
 

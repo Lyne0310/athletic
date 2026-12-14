@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ATHLETIC</title>
+<title>Lyne 360</title>
 <meta name="theme-color" content="#fdf2f6">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="ATHLETIC">
+<meta name="apple-mobile-web-app-title" content="Lyne 360">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -458,7 +458,7 @@ function renderHome(app){
   const hour = new Date().getHours();
 
   app.innerHTML = `
-    <div class="brand">ATHLETIC</div>
+    <div class="brand">LYNE 360</div>
     <h1>${hour < 18 ? "Bonjour" : "Bonsoir"} Lyne</h1>
     <p class="sub">${fmtDate(new Date(), {weekday:"long", day:"numeric", month:"long"})}</p>
 
@@ -537,7 +537,7 @@ function rerender(){ const y = window.scrollY; render(); window.scrollTo(0, y); 
 /* ================= Programme ================= */
 function renderProgram(app){
   const ti = dayIndexToday();
-  app.innerHTML = `<div class="brand">ATHLETIC</div><h1>Programme</h1><p class="sub">5 séances · 2 jours de récupération</p>
+  app.innerHTML = `<div class="brand">LYNE 360</div><h1>Programme</h1><p class="sub">5 séances · 2 jours de récupération</p>
     <button class="btn ${S.drafts.libre ? "" : "ghost"} block" style="margin:14px 0" ${S.drafts.libre ? 'id="resumeFree"' : "data-free"}>${S.drafts.libre ? "Reprendre : " + esc(S.drafts.libre.title) : "+ Séance libre"}</button>` +
     S.program.map((d, i) => d.rest ? `
       <div class="card day restday"><div class="row between"><div><span class="pill grey">${esc(d.day)}</span><h3 style="margin-top:8px">${esc(d.title)}</h3><p class="sub small">${esc(d.text || "")}</p></div></div></div>` : `
@@ -956,7 +956,7 @@ function renderHistory(app){
 }
 function suiviHeader(){
   const b = (m, l) => `<button data-m="${m}" class="${histMode === m ? "on" : ""}">${l}</button>`;
-  return `<div class="brand">ATHLETIC</div><h1>Suivi</h1><div style="height:12px"></div><div class="seg four five">${b("list","Séances")}${b("prog","Progrès")}${b("body","Corps")}${b("review","Bilan")}${b("cycle","Cycle")}</div>`;
+  return `<div class="brand">LYNE 360</div><h1>Suivi</h1><div style="height:12px"></div><div class="seg four five">${b("list","Séances")}${b("prog","Progrès")}${b("body","Corps")}${b("review","Bilan")}${b("cycle","Cycle")}</div>`;
 }
 function bindSuivi(app){ app.querySelectorAll(".seg button").forEach(b => b.onclick = () => { histMode = b.dataset.m; cycEdit = null; renderCycle._scrolled = false; render(); window.scrollTo(0,0); }); }
 function calendarCard(){
@@ -1122,7 +1122,7 @@ function renderFood(app){
   const k = foodDate, L = S.log[k] || {items:[]}, t = dayTotals(k), G = S.goals, isToday = k === dkey();
   const label = isToday ? "Aujourd'hui" : k === shiftDate(dkey(), -1) ? "Hier" : fmtDate(k + "T12:00:00", {weekday:"long", day:"numeric", month:"long"});
   const left = G.kcal ? G.kcal - t.kcal : null;
-  app.innerHTML = `<div class="brand">ATHLETIC</div><h1>Nutrition</h1>
+  app.innerHTML = `<div class="brand">LYNE 360</div><h1>Nutrition</h1>
     <div class="datebar"><button id="dPrev" aria-label="Jour précédent">‹</button><b>${esc(label)}</b><button id="dNext" aria-label="Jour suivant" ${isToday ? "disabled style='opacity:.3'" : ""}>›</button></div>
     <div class="card">
       <div class="row between"><div><span class="big">${Math.round(t.kcal)}</span> <span class="muted">kcal</span></div>
@@ -1543,7 +1543,7 @@ function cycleRecap(){
 
 /* ================= Réglages ================= */
 function renderSettings(app){
-  app.innerHTML = `<div class="brand">ATHLETIC</div><h1>Réglages</h1>
+  app.innerHTML = `<div class="brand">LYNE 360</div><h1>Réglages</h1>
     <h2>Mon programme</h2>
     <div class="card"><p class="small muted" style="margin:0 0 10px">Modifie les exercices, séries, répétitions et temps de repos de chaque jour.</p>
       ${S.program.map(d => `<div class="row between" style="padding:9px 0;border-top:1px solid var(--line)"><span><b>${esc(d.day)}</b> <span class="muted small">${esc(d.title)}</span></span><button class="icon-btn" data-edit="${d.id}">Modifier</button></div>`).join("")}
@@ -1568,10 +1568,10 @@ function renderSettings(app){
       <p class="small muted" style="margin:10px 0 0">${S.sessions.length} séance(s) · ${Object.keys(S.log).filter(k => S.log[k].items.length).length} jour(s) de nutrition · ${S.body.length} mesure(s)</p>
     </div>
     <h2>Installer sur l'iPhone</h2>
-    <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance ATHLETIC depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
+    <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance Lyne 360 depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">ATHLETIC · version 6.3</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">Lyne 360 · version 7.0</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   app.querySelectorAll("[data-pref]").forEach(c => c.onchange = () => { S.prefs = {...P(), [c.dataset.pref]: c.checked}; save(); });
@@ -1590,11 +1590,19 @@ function renderSettings(app){
   $("#wipe").onclick = () => { if(confirm("Effacer TOUTES les données (séances, nutrition, mesures, records) ? Pense à exporter avant.") && confirm("Dernière confirmation : tout effacer ?")){ S = blank(); save(); toast("Données effacées"); go("home"); } };
 }
 function exportData(){
-  const data = JSON.stringify({app:"ATHLETIC", exportedAt:new Date().toISOString(), ...S, photos:Object.fromEntries(PHOTOS)});
-  const name = "athletic-sauvegarde-" + new Date().toISOString().slice(0,10) + ".json";
+  const data = JSON.stringify({app:"Lyne 360", exportedAt:new Date().toISOString(), ...S, photos:Object.fromEntries(PHOTOS)});
+  const name = "lyne360-sauvegarde-" + new Date().toISOString().slice(0,10) + ".json";
   const file = new File([data], name, {type:"application/json"});
-  if(navigator.canShare && navigator.canShare({files:[file]})){ navigator.share({files:[file], title:"Sauvegarde ATHLETIC"}).catch(() => {}); return; }
-  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove(); toast("Sauvegarde téléchargée");
+  const summary = () => openModal(`<h2 style="margin:0">Sauvegarde créée</h2><p class="sub small" style="margin-top:6px">${esc(name)}</p>
+    <div class="kv"><span>Séances</span><b>${S.sessions.length}</b></div>
+    <div class="kv"><span>Jours de nutrition</span><b>${Object.keys(S.log).filter(k => S.log[k].items.length).length}</b></div>
+    <div class="kv"><span>Mesures</span><b>${S.body.length}</b></div>
+    <div class="kv"><span>Jours de cycle</span><b>${Object.keys((S.cycle || {}).days || {}).length}</b></div>
+    <div class="kv"><span>Photos de machines</span><b>${PHOTOS.size}</b></div>
+    <p class="small muted" style="margin:10px 0 0">Range le fichier dans Fichiers ou iCloud Drive.</p>
+    <button class="btn block" style="margin-top:14px" id="sumOk">OK</button>`) || ($("#sumOk").onclick = closeModal);
+  if(navigator.canShare && navigator.canShare({files:[file]})){ navigator.share({files:[file]}).then(summary).catch(() => {}); return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove(); summary();
 }
 function importData(ev){
   const f = ev.target.files[0]; if(!f) return;
@@ -1616,7 +1624,9 @@ function importText(txt){
     $("#impMerge").onclick = () => { const n = mergeData(d); save(); closeModal(); toast(nc && !nb ? "Historique du cycle importé ✓" : `${n} séance(s) ajoutée(s) ✓`); go("home"); };
     $("#impReplace").onclick = () => {
       if(!confirm("Effacer les données actuelles et les remplacer par le fichier ?")) return;
-      S = blank(); mergeData(d); if(Array.isArray(d.program)) S.program = d.program; if(d.drafts) S.drafts = d.drafts;
+      const {app, exportedAt, photos, kind, ...rest} = d;
+      if(Array.isArray(d.program)){ S = {...blank(), ...rest}; migrate(); Object.entries(photos || {}).forEach(([n, u]) => setPhoto(n, u)); }
+      else { S = blank(); mergeData(d); }
       save(); closeModal(); toast("Sauvegarde importée ✓"); go("home");
     };
 }

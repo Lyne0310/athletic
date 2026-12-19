@@ -400,6 +400,17 @@ function migrate(){
     Object.values(S.drafts || {}).forEach(dr => (dr.ex || []).forEach(e => { if(e.def && isB(e.def) && (!e.def.u || e.def.u[0] === "kg")) e.def.u = ["kg/main", (e.def.u && e.def.u[1]) || "reps"]; }));
     S.bulg1 = true;
   }
+  // 19 déc. : règles déjà commencées → compléter jusqu'à 1er jour + 5 jours en pointillés
+  if(!S.cyc5b){
+    const C = (S.cycle = S.cycle || {days:{}}), T = dkey();
+    const starts = Object.keys(C.days).filter(k => C.days[k].period && !(C.days[addDays(k, -1)] || {}).period && k >= addDays(T, -5) && k <= T).sort();
+    const st = starts[starts.length - 1];
+    if(st){
+      let k = st; while((C.days[addDays(k, 1)] || {}).period && addDays(k, 1) <= addDays(st, 5)) k = addDays(k, 1);
+      for(let i = 1; i <= 5; i++){ const kk = addDays(st, i); if(kk <= k || kk <= T) continue; const x = C.days[kk] || {sym:[]}; if(!x.period){ x.period = true; x.auto = true; x.flow = x.flow || "moyen"; C.days[kk] = x; } }
+    }
+    S.cyc5b = true;
+  }
   // 9 déc. : fibres (valeurs des aliments de départ + objectif 30 g) (validé)
   if(!S.fib1){
     S.foods.forEach(f => { if(f.fi == null && /^f\d+$/.test(f.id) && FIBRES[f.name] != null) f.fi = FIBRES[f.name]; });
@@ -1387,7 +1398,7 @@ const addDays = (k, n) => shiftDate(k, n);
 const daysBetween = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 86400000);
 const fmtShort = k => fmtDate(k + "T12:00:00", {day:"numeric", month:"short"});
 /* périodes = jours de règles consécutifs (1 jour d'écart toléré) */
-const PRED_PER = 5, PRED_CYCLES = 7;   // règles prévues sur 5 jours ; prévisions sur environ 6 mois
+const PRED_PER = 6, PRED_CYCLES = 7;   // règles : 1er jour + 5 jours en pointillés ; prévisions sur environ 6 mois
 function cycleData(){
   const C = (S.cycle = S.cycle || {days:{}});
   const per = Object.keys(C.days).filter(k => C.days[k].period && !(C.days[k].auto && k > dkey())).sort();
@@ -1558,9 +1569,9 @@ function cycleDaySheet(k, markPeriod = false){
     $("#cySave").onclick = () => {
       d.note = $("#cyNote").value.trim(); if(!d.period){ delete d.flow; delete d.auto; } else delete d.auto;   // un jour confirmé n'est plus « pré-enregistré »
       const wasPer = (S.cycle.days[k] || {}).period, prevPer = (S.cycle.days[addDays(k, -1)] || {}).period;
-      const nPer = PRED_PER;   // 5 jours pré-remplis (validé le 19 déc.)
+      const nPer = PRED_PER;   // 1er jour + 5 jours pré-remplis (validé le 19 déc.)
       if(!d.period && !d.sym.length && !d.note && !d.sex) delete S.cycle.days[k]; else S.cycle.days[k] = d;
-      // début de règles : pré-enregistre les 4 jours suivants (5 jours au total)
+      // début de règles : pré-enregistre les 5 jours suivants
       let pre = 0;
       if(d.period && !wasPer && !prevPer){
         for(let i = 1; i < nPer; i++){ const kk = addDays(k, i), x = S.cycle.days[kk] || {sym:[]}; if(!x.period){ x.period = true; x.auto = true; x.flow = x.flow || "moyen"; S.cycle.days[kk] = x; pre++; } }
@@ -1622,7 +1633,7 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance Lyne 360 depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">Lyne 360 · version 8.3</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">Lyne 360 · version 8.4</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   $("#sName").onchange = ev => { S.prefs = {...P(), name: ev.target.value.trim()}; save(); toast("Prénom enregistré"); };

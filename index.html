@@ -1387,6 +1387,7 @@ const addDays = (k, n) => shiftDate(k, n);
 const daysBetween = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 86400000);
 const fmtShort = k => fmtDate(k + "T12:00:00", {day:"numeric", month:"short"});
 /* périodes = jours de règles consécutifs (1 jour d'écart toléré) */
+const PRED_PER = 5, PRED_CYCLES = 7;   // règles prévues sur 5 jours ; prévisions sur environ 6 mois
 function cycleData(){
   const C = (S.cycle = S.cycle || {days:{}});
   const per = Object.keys(C.days).filter(k => C.days[k].period && !(C.days[k].auto && k > dkey())).sort();
@@ -1417,9 +1418,9 @@ function dayStatus(k, cd){
   const d = S.cycle.days[k] || {};
   if(d.period) return "per";
   if(!cd.last) return "";
-  for(let n = 0; n < 3; n++){
+  for(let n = 0; n < PRED_CYCLES; n++){
     const nx = addDays(cd.next, cd.avg * n), ov = addDays(nx, -14);
-    if(k >= nx && k < addDays(nx, cd.perAvg) && k > dkey()) return "pred";
+    if(k >= nx && k < addDays(nx, PRED_PER) && k > dkey()) return "pred";
     if(!cd.ovu) continue;
     if(k === ov) return "ovu";
     if(k >= addDays(ov, -5) && k <= addDays(ov, 1)) return "fert";
@@ -1448,9 +1449,9 @@ function cycleClass(k, cd){
   if(per && !cycEdit && d.auto && k > dkey()) return "pred";   // règles pré-enregistrées à venir : pointillés
   if(per) return "per";
   if(!cd.last || cycEdit) return "";
-  for(let n = 0; n < 4; n++){
+  for(let n = 0; n < PRED_CYCLES; n++){
     const nx = addDays(cd.next, cd.avg * n), ov = addDays(nx, -14);
-    if(k >= nx && k < addDays(nx, cd.perAvg) && k > dkey()) return "pred";
+    if(k >= nx && k < addDays(nx, PRED_PER) && k > dkey()) return "pred";
     if(!cd.ovu) continue;
     if(k === ov) return "ovu";
     if(k >= addDays(ov, -5) && k <= addDays(ov, 1)) return "fert";
@@ -1475,10 +1476,10 @@ function renderCycle(app){
     const inPer = (S.cycle.days[today] || {}).period, dn = daysBetween(today, cd.next);
     msg = inPer ? "Règles en cours" : dn > 1 ? `Règles prévues dans ${dn} jours` : dn === 1 ? "Règles prévues demain" : dn === 0 ? "Règles prévues aujourd'hui" : `Retard de ${-dn} jour${-dn > 1 ? "s" : ""}`;
   }
-  // mois affichés : 2 mois avant → 3 mois après
+  // mois affichés : 2 mois avant → 6 mois après
   const base = new Date(); base.setDate(1);
   let months = "";
-  for(let o = -2; o <= 3; o++){
+  for(let o = -2; o <= 6; o++){
     const y = base.getFullYear(), m = base.getMonth() + o, d0 = new Date(y, m, 1), Y = d0.getFullYear(), M = d0.getMonth();
     const first = (d0.getDay() + 6) % 7, nDays = new Date(Y, M + 1, 0).getDate();
     let cells = ""; for(let i = 0; i < first; i++) cells += `<div></div>`;
@@ -1557,9 +1558,9 @@ function cycleDaySheet(k, markPeriod = false){
     $("#cySave").onclick = () => {
       d.note = $("#cyNote").value.trim(); if(!d.period){ delete d.flow; delete d.auto; } else delete d.auto;   // un jour confirmé n'est plus « pré-enregistré »
       const wasPer = (S.cycle.days[k] || {}).period, prevPer = (S.cycle.days[addDays(k, -1)] || {}).period;
-      const nPer = cycleData().perAvg || 5;   // durée moyenne calculée avant d'ajouter ce nouveau jour
+      const nPer = PRED_PER;   // 5 jours pré-remplis (validé le 19 déc.)
       if(!d.period && !d.sym.length && !d.note && !d.sex) delete S.cycle.days[k]; else S.cycle.days[k] = d;
-      // début de règles : pré-enregistre les jours suivants selon ta durée moyenne
+      // début de règles : pré-enregistre les 4 jours suivants (5 jours au total)
       let pre = 0;
       if(d.period && !wasPer && !prevPer){
         for(let i = 1; i < nPer; i++){ const kk = addDays(k, i), x = S.cycle.days[kk] || {sym:[]}; if(!x.period){ x.period = true; x.auto = true; x.flow = x.flow || "moyen"; S.cycle.days[kk] = x; pre++; } }
@@ -1621,7 +1622,7 @@ function renderSettings(app){
     <div class="card small">1. Ouvre cette page dans <b>Safari</b>.<br>2. Touche <b>Partager</b> (carré avec flèche).<br>3. Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.<br>4. Lance Lyne 360 depuis son icône. L'appli fonctionne ensuite même sans réseau.</div>
     <h2>Zone sensible</h2>
     <button class="btn danger block" id="wipe">Effacer toutes les données</button>
-    <p class="small muted" style="text-align:center;margin-top:18px">Lyne 360 · version 8.2</p>`;
+    <p class="small muted" style="text-align:center;margin-top:18px">Lyne 360 · version 8.3</p>`;
   app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editDay(b.dataset.edit));
   $("#resetProg").onclick = () => { if(confirm("Remettre le programme d'origine ? Ton historique est conservé.")){ S.program = clone(DEFAULT_DAYS); save(); toast("Programme restauré"); render(); } };
   $("#sName").onchange = ev => { S.prefs = {...P(), name: ev.target.value.trim()}; save(); toast("Prénom enregistré"); };
